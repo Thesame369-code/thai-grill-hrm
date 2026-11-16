@@ -10,6 +10,7 @@
     "test": "vitest run",
     "db:reset": "npx supabase@2 db reset && tsx scripts/seed.ts",
     "seed": "tsx scripts/seed.ts",
+    "setup:prod": "tsx scripts/setup-production.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

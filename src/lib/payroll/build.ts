@@ -135,13 +135,13 @@ export interface PayslipBuild {
   unpaidLeaveDays: number;
 }
 
-export async function buildPayslip(db: SupabaseClient, emp: EmployeePayRow, periodStart: string, periodEnd: string, branch: Branch): Promise<PayslipBuild> {
+export async function buildPayslip(db: SupabaseClient, emp: EmployeePayRow, periodStart: string, periodEnd: string, branchIn: Branch | Promise<Branch>, holidaysIn?: Promise<Map<string, string>> | Map<string, string>): Promise<PayslipBuild> {
   const today = todayVN();
   const lastDay = periodEnd < today ? periodEnd : addDays(today, -1);
   const [{ data: sch }, { data: comps }, { data: leaves }, holidays] = await Promise.all([
     db
       .from("schedules")
-      .select("id, employee_id, work_date, starts_at, ends_at, unpaid_break_minutes, status, shift_template_id, shift_templates(name, coefficient, shift_rate)")
+      .select("id, employee_id, work_date, starts_at, ends_at, unpaid_break_minutes, status, shift_template_id, shift_templates(name, coefficient, shift_rate), attendance(id, schedule_id, check_in, check_out, status, ot_status, ot_approved_minutes)")
       .eq("employee_id", emp.id)
       .eq("status", "approved")
       .gte("work_date", periodStart)
@@ -151,14 +151,12 @@ export async function buildPayslip(db: SupabaseClient, emp: EmployeePayRow, peri
       .eq("payroll_periods.period_start", periodStart).eq("payroll_periods.period_end", periodEnd),
     db.from("leave_requests").select("from_date, to_date, days, leave_type").eq("employee_id", emp.id).eq("status", "approved").eq("leave_type", "unpaid")
       .lte("from_date", periodEnd).gte("to_date", periodStart),
-    holidaySet(db, periodStart, periodEnd),
+    holidaysIn ?? holidaySet(db, periodStart, periodEnd),
   ]);
-  const schedules = (sch ?? []) as unknown as ScheduleRow[];
-  const ids = schedules.map((s) => s.id);
-  const { data: att } = ids.length
-    ? await db.from("attendance").select("id, schedule_id, check_in, check_out, status, ot_status, ot_approved_minutes").in("schedule_id", ids)
-    : { data: [] as AttendanceRow[] };
-  const byScheduleId = new Map((att ?? []).map((a: any) => [a.schedule_id, a as AttendanceRow]));
+  // attendance được nhúng trong cùng truy vấn schedules (bớt 1 lượt gọi DB nối tiếp)
+  const schedules = (sch ?? []) as unknown as (ScheduleRow & { attendance?: AttendanceRow[] })[];
+  const byScheduleId = new Map(schedules.filter((s) => s.attendance?.[0]).map((s) => [s.id, s.attendance![0]]));
+  const branch = await branchIn;
   const rules = attendanceRules(branch);
 
   const lines: ShiftLine[] = [];

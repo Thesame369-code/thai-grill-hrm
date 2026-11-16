@@ -118,11 +118,14 @@ export async function payslipById(id: string, viewer: Me): Promise<PayslipView |
 }
 
 /** Tạm tính tháng hiện tại từ dữ liệu chấm công thật. */
-export async function estimateFor(employeeId: string, branchId: string, date = todayVN()): Promise<PayslipView> {
+export async function estimateFor(employeeId: string, branchId: string, date = todayVN(), me?: Me): Promise<PayslipView> {
   const db = admin();
   const per = monthPeriod(date);
-  const [{ data: emp }, branch] = await Promise.all([db.from("employees").select(EMP_COLS).eq("id", employeeId).single(), getBranch(branchId)]);
-  const b = await buildPayslip(emp as any, per.start, per.end, branch);
+  // Có sẵn hồ sơ người xem (me) thì khỏi truy vấn lại; chi nhánh tải song song với dữ liệu công.
+  const emp = me && me.id === employeeId
+    ? { id: me.id, full_name: me.fullName, pay_type: me.payType, shift_rate: me.shiftRate, hourly_rate: me.hourlyRate, monthly_salary: me.monthlySalary, standard_shift_hours: me.standardShiftHours, positions: { name: me.positionName } }
+    : (await db.from("employees").select(EMP_COLS).eq("id", employeeId).single()).data;
+  const b = await buildPayslip(emp as any, per.start, per.end, getBranch(branchId));
   const p = b.payslip;
   return {
     id: null,

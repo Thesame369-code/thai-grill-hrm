@@ -15,7 +15,8 @@ export const metadata: Metadata = { title: "Ca trống" };
 export default async function OpenShifts() {
   const me = await requireMe();
   const today = todayVN();
-  const { data } = await admin()
+  const [{ data }, { data: mineSch }, { data: myLeaves }] = await Promise.all([
+    admin()
     .from("open_shifts")
     .select("id, work_date, starts_at, ends_at, unpaid_break_minutes, slots, reason, position_id, positions(name), shift_templates(name, shift_rate)")
     .eq("branch_id", me.branchId)
@@ -23,9 +24,10 @@ export default async function OpenShifts() {
     .gt("slots", 0)
     .gte("work_date", today)
     .lte("work_date", addDays(today, 14))
-    .order("starts_at");
-  const { data: mineSch } = await admin().from("schedules").select("starts_at, ends_at, shift_templates(name)").eq("employee_id", me.id).neq("status", "cancelled").gte("work_date", addDays(today, -1)).lte("work_date", addDays(today, 15));
-  const { data: myLeaves } = await admin().from("leave_requests").select("from_date, to_date").eq("employee_id", me.id).eq("status", "approved").gte("to_date", today);
+    .order("starts_at"),
+    admin().from("schedules").select("starts_at, ends_at, shift_templates(name)").eq("employee_id", me.id).neq("status", "cancelled").gte("work_date", addDays(today, -1)).lte("work_date", addDays(today, 15)),
+    admin().from("leave_requests").select("from_date, to_date").eq("employee_id", me.id).eq("status", "approved").gte("to_date", today),
+  ]);
   const clashOf = (o: any): string | null => {
     if ((myLeaves ?? []).some((l) => l.from_date <= o.work_date && l.to_date >= o.work_date)) return "Bạn đã được duyệt nghỉ ngày này";
     const m = ((mineSch ?? []) as any[]).find((m) => m.starts_at < o.ends_at && o.starts_at < m.ends_at);

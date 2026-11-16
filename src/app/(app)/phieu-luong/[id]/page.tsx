@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Phiếu lương" };
 export default async function PayslipDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const me = await requireMe();
-  const v = id === "tam-tinh" ? await estimateFor(me.id, me.branchId) : await payslipById(id, me);
+  const v = id === "tam-tinh" ? await estimateFor(me.id, me.branchId, undefined, me) : await payslipById(id, me);
   if (!v) notFound();
   const mine = v.employeeId === me.id;
   const back = mine ? "/phieu-luong" : "/chu-quan/bang-luong";

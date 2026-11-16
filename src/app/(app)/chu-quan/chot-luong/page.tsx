@@ -16,8 +16,8 @@ const lbl = (d: string) => `Tháng ${Number(d.slice(5, 7))}/${d.slice(0, 4)}`;
 
 export default async function ClosePayroll({ searchParams }: { searchParams: Promise<{ ky?: string }> }) {
   const me = await requireMe(["owner"]);
-  const p = await periodToClose(me.branchId, (await searchParams).ky);
-  const all = await periods(me.branchId);
+  const ky = (await searchParams).ky;
+  const [p, all] = await Promise.all([periodToClose(me.branchId, ky), periods(me.branchId)]);
   const today = todayVN();
   const tabs = (
     <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4">

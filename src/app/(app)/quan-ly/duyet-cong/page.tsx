@@ -6,7 +6,7 @@ import { approveOT, decideMissedPunch, rejectOT, reviewSelfie } from "@/lib/acti
 import { ddmm, hhmm, minutesLabel, shortName, stamp } from "@/lib/format";
 import { addDays, todayVN, weekdayLong } from "@/lib/schedule";
 import { requireMe } from "@/lib/server/auth";
-import { getBranch, signedUrl } from "@/lib/server/domain";
+import { getBranch } from "@/lib/server/domain";
 import { pendingCounts, SELFIE_WINDOW_DAYS } from "@/lib/server/manager-data";
 import { admin } from "@/lib/supabase/admin";
 import { BulkValid, MissedActions, OtActions, SelfieActions } from "./actions-ui";
@@ -30,11 +30,10 @@ function Head({ a }: { a: any }) {
 
 export default async function ReviewAttendance({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const me = await requireMe(["owner", "manager"]);
-  const p = await pendingCounts(me.branchId);
-  const q = (await searchParams).tab;
+  const [p, branch, sp] = await Promise.all([pendingCounts(me.branchId), getBranch(me.branchId), searchParams]);
+  const q = sp.tab;
   const tab = q === "bu" || q === "selfie" || q === "tang-ca" ? q : p.ot ? "tang-ca" : p.missed ? "bu" : p.selfie ? "selfie" : "tang-ca";
   const db = admin();
-  const branch = await getBranch(me.branchId);
   const tabs = [
     { key: "tang-ca", label: `Tăng ca${p.ot ? ` · ${p.ot}` : ""}`, href: "/quan-ly/duyet-cong?tab=tang-ca" },
     { key: "bu", label: `Chấm bù${p.missed ? ` · ${p.missed}` : ""}`, href: "/quan-ly/duyet-cong?tab=bu" },
@@ -75,7 +74,9 @@ export default async function ReviewAttendance({ searchParams }: { searchParams:
   } else {
     const since = addDays(todayVN(), -SELFIE_WINDOW_DAYS);
     const { data } = await db.from("attendance").select(ATT).eq("branch_id", me.branchId).eq("selfie_review", "unreviewed").not("check_in_photo", "is", null).gte("check_in", `${since}T00:00:00+07:00`).order("check_in", { ascending: false }).limit(30);
-    const list = await Promise.all(((data ?? []) as any[]).map(async (a) => ({ ...a, url: await signedUrl("selfies", a.check_in_photo, 900) })));
+    const rows = (data ?? []) as any[];
+    const signed = rows.length ? (await db.storage.from("selfies").createSignedUrls(rows.map((a) => a.check_in_photo), 900)).data ?? [] : [];
+    const list = rows.map((a, i) => ({ ...a, url: signed[i]?.signedUrl ?? null }));
     const clean = list.filter((a) => (a.check_in_distance_m ?? 0) <= branch.radius_m && (a.check_in_accuracy_m ?? 0) <= branch.max_gps_accuracy_m);
     body = list.length === 0 ? null : (
       <>

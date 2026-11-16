@@ -15,7 +15,7 @@ export default async function ShiftLines({ params, searchParams }: { params: Pro
   const { id } = await params;
   const { loc = "all" } = await searchParams;
   const me = await requireMe();
-  const v = id === "tam-tinh" ? await estimateFor(me.id, me.branchId) : await payslipById(id, me);
+  const v = id === "tam-tinh" ? await estimateFor(me.id, me.branchId, undefined, me) : await payslipById(id, me);
   if (!v) notFound();
   const all = [...v.lines].sort((a, b) => b.date.localeCompare(a.date));
   const ot = all.filter((l) => l.overtimeMinutes > 0), late = all.filter((l) => l.isLate);

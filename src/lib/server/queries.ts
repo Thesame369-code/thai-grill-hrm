@@ -46,20 +46,16 @@ export const shiftName = (s: Pick<ShiftRow, "shift_templates">) => s.shift_templ
 
 /** Các ca của một người trong khoảng ngày (kèm chấm công). */
 export async function shiftsWithAttendance(employeeId: string, from: string, to: string) {
-  const db = admin();
-  const { data: shifts } = await db
+  // Nhúng attendance vào cùng truy vấn: 1 lượt gọi DB thay vì 2 lượt nối tiếp.
+  const { data } = await admin()
     .from("schedules")
-    .select(SCHEDULE_COLS)
+    .select(`${SCHEDULE_COLS}, attendance(${ATT_COLS})`)
     .eq("employee_id", employeeId)
     .neq("status", "cancelled")
     .gte("work_date", from)
     .lte("work_date", to)
     .order("starts_at");
-  const list = (shifts ?? []) as unknown as ShiftRow[];
-  const ids = list.map((s) => s.id);
-  const { data: att } = ids.length ? await db.from("attendance").select(ATT_COLS).in("schedule_id", ids) : { data: [] };
-  const by = new Map(((att ?? []) as AttRow[]).map((a) => [a.schedule_id, a]));
-  return list.map((s) => ({ shift: s, att: by.get(s.id) ?? null }));
+  return ((data ?? []) as any[]).map(({ attendance, ...shift }) => ({ shift: shift as ShiftRow, att: ((attendance as AttRow[] | null)?.[0] ?? null) as AttRow | null }));
 }
 
 /**
@@ -83,6 +79,25 @@ export const unreadCount = cache(async (employeeId: string) => {
   const { count } = await admin().from("notifications").select("id", { count: "exact", head: true }).eq("employee_id", employeeId).is("read_at", null);
   return count ?? 0;
 });
+
+type TeamRow = { id: string; date: string; name: string; position: string | undefined; starts_at: string; ends_at: string; shift: string };
+
+/** Lịch cả quán trong vài ngày — tải 1 lần, lọc theo ca sau (chạy song song với các truy vấn khác). */
+export async function teamDays(branchId: string, from: string, to: string): Promise<TeamRow[]> {
+  const { data } = await admin()
+    .from("schedules")
+    .select("id, employee_id, work_date, starts_at, ends_at, shift_templates(name), employees!schedules_employee_id_fkey!inner(full_name, positions(name))")
+    .eq("branch_id", branchId)
+    .gte("work_date", from)
+    .lte("work_date", to)
+    .eq("status", "approved")
+    .order("starts_at");
+  return ((data ?? []) as any[]).map((r) => ({ id: r.employee_id, date: r.work_date, name: r.employees.full_name, position: r.employees.positions?.name, starts_at: r.starts_at, ends_at: r.ends_at, shift: r.shift_templates?.name }));
+}
+
+export function pickTeam(rows: TeamRow[], date: string, around?: { starts_at: string; ends_at: string }, excludeId?: string) {
+  return rows.filter((r) => r.date === date && r.id !== excludeId && (!around || (r.starts_at < around.ends_at && around.starts_at < r.ends_at)));
+}
 
 /** Ai làm cùng ca / cùng ngày. */
 export async function teammates(branchId: string, date: string, around?: { starts_at: string; ends_at: string }, excludeId?: string) {

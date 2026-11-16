@@ -5,7 +5,7 @@ export * from "@/lib/payroll/build";
 
 export const getBranch = (id: string) => core.getBranch(admin(), id);
 export const holidaySet = (from: string, to: string) => core.holidaySet(admin(), from, to);
-export const buildPayslip = (emp: core.EmployeePayRow, start: string, end: string, branch: core.Branch) => core.buildPayslip(admin(), emp, start, end, branch);
+export const buildPayslip = (emp: core.EmployeePayRow, start: string, end: string, branch: core.Branch | Promise<core.Branch>, holidays?: Promise<Map<string, string>> | Map<string, string>) => core.buildPayslip(admin(), emp, start, end, branch, holidays);
 
 // ───────────────────────── Thông báo & nhật ký ─────────────────────────
 export async function notify(

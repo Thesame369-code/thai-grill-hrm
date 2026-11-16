@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Phiếu lương" };
 
 export default async function PayslipsPage() {
   const me = await requireMe();
-  const [list, est] = await Promise.all([myPayslips(me.id), estimateFor(me.id, me.branchId)]);
+  const [list, est] = await Promise.all([myPayslips(me.id), estimateFor(me.id, me.branchId, undefined, me)]);
   const pending = list.find((p) => p.status === "sent" || p.status === "disputed");
   const chart = [...list.slice(0, 4).reverse().map((p) => ({ m: `T${Number(p.payroll_periods.period_start.slice(5, 7))}`, v: p.net, cur: false })), { m: `T${Number(est.periodStart.slice(5, 7))}`, v: est.net, cur: true }];
   const max = Math.max(...chart.map((c) => c.v), 1);

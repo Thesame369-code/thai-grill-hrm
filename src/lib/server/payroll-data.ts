@@ -1,7 +1,7 @@
 import "server-only";
 import { admin } from "@/lib/supabase/admin";
 import { addDays, todayVN } from "@/lib/schedule";
-import { buildPayslip, getBranch, monthPeriod } from "./domain";
+import { buildPayslip, getBranch, holidaySet, monthPeriod } from "./domain";
 
 export type Period = { id: string; period_start: string; period_end: string; status: "draft" | "locked" | "paid"; locked_at: string | null; total_net: number | null; payslip_count: number | null };
 
@@ -50,11 +50,12 @@ const EMP = "id, code, full_name, role, pay_type, shift_rate, hourly_rate, month
 /** Tính thử lương cả quán cho 1 kỳ (14.2). */
 export async function previewPayroll(branchId: string, p: Pick<Period, "period_start" | "period_end">) {
   const db = admin();
+  const holidays = holidaySet(p.period_start, p.period_end); // dùng chung cho mọi người
   const [{ data: emps }, branch] = await Promise.all([
     db.from("employees").select(EMP).eq("employee_branches.branch_id", branchId).neq("role", "owner").or(`status.eq.active,last_working_day.gte.${p.period_start}`).order("full_name"),
     getBranch(branchId),
   ]);
-  const rows = await Promise.all(((emps ?? []) as any[]).map(async (e) => ({ emp: e, built: await buildPayslip(e, p.period_start, p.period_end, branch) })));
+  const rows = await Promise.all(((emps ?? []) as any[]).map(async (e) => ({ emp: e, built: await buildPayslip(e, p.period_start, p.period_end, branch, holidays) })));
   const withWork = rows.filter((r) => r.built.shifts.length || r.emp.pay_type === "monthly" || r.built.components.length);
   const total = withWork.reduce((t, r) => t + r.built.payslip.net, 0);
   return { rows: withWork, total, branch };

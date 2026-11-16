@@ -5,9 +5,9 @@ import { BrandBand, Page, RoundIconLink } from "@/components/shell";
 import { Avatar, ButtonLink, cx, LogoBadge, Pill, Ring, SectionTitle, SeeAll } from "@/components/ui";
 import { firstName, greeting, hhmm, minutesLong, shortName, vnd } from "@/lib/format";
 import { requireMe } from "@/lib/server/auth";
-import { currentShift, shiftName, teammates, unreadCount } from "@/lib/server/queries";
+import { currentShift, pickTeam, shiftName, teamDays, unreadCount } from "@/lib/server/queries";
 import { admin } from "@/lib/supabase/admin";
-import { todayVN } from "@/lib/schedule";
+import { addDays, todayVN } from "@/lib/schedule";
 
 export const metadata: Metadata = { title: "Hôm nay" };
 
@@ -22,7 +22,7 @@ const TILES: { href: string; label: string; icon: IconName }[] = [
 export default async function TodayPage() {
   const me = await requireMe();
   const today = todayVN();
-  const [cur, unread, branch, payslip] = await Promise.all([
+  const [cur, unread, branch, payslip, days] = await Promise.all([
     currentShift(me),
     unreadCount(me.id),
     admin().from("branches").select("name, address").eq("id", me.branchId).single().then((r) => r.data),
@@ -35,8 +35,9 @@ export default async function TodayPage() {
       .limit(1)
       .maybeSingle()
       .then((r) => r.data as any),
+    teamDays(me.branchId, addDays(today, -1), addDays(today, 2)),
   ]);
-  const team = await teammates(me.branchId, cur?.shift.work_date ?? today, cur?.shift, me.id);
+  const team = pickTeam(days, cur?.shift.work_date ?? today, cur?.shift, me.id);
 
   return (
     <Page nav={{ role: me.role }}>
