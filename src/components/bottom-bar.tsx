@@ -20,7 +20,7 @@ const ITEMS: Record<Role, { href: string; label: string; icon: IconName; match: 
     { href: "/toi", label: "Tôi", icon: "user", match: ["/toi", "/phieu-luong"] },
   ],
   owner: [
-    { href: "/quan-ly", label: "Trang chủ", icon: "home", match: ["/quan-ly", "/chu-quan"] },
+    { href: "/quan-ly", label: "Trang chủ", icon: "home", match: ["/quan-ly", "/chu-quan/bao-cao", "/chu-quan/cai-dat", "/chu-quan/nhat-ky", "/chu-quan/khieu-nai"] },
     { href: "/lich", label: "Lịch ca", icon: "calendar", match: ["/lich", "/ca-mau"] },
     { href: "/nhan-vien", label: "Nhân viên", icon: "users", match: ["/nhan-vien"] },
     { href: "/toi", label: "Tôi", icon: "user", match: ["/toi"] },
@@ -49,9 +49,9 @@ export function BottomBar({ role }: { role: Role }) {
             );
           })}
         </div>
-        <Link href="/cham-cong" className="flex h-16 min-w-[84px] flex-col items-center justify-center gap-1 rounded-full bg-yellow px-4 text-ink">
-          <Icon name="scan" size={24} />
-          <span className="t-title-xs whitespace-nowrap">Chấm công</span>
+        <Link href={role === "owner" ? "/chu-quan/chot-luong" : "/cham-cong"} className="flex h-16 min-w-[84px] flex-col items-center justify-center gap-1 rounded-full bg-yellow px-4 text-ink">
+          <Icon name={role === "owner" ? "wallet" : "scan"} size={24} />
+          <span className="t-title-xs whitespace-nowrap">{role === "owner" ? "Chốt lương" : "Chấm công"}</span>
         </Link>
       </div>
     </nav>
