@@ -1,36 +1,52 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Thai Grill HRM
 
-## Getting Started
+Web app (PWA, mobile-first) quản lý nhân sự cho quán nướng Thái: xếp ca, chấm công GPS + selfie,
+tính lương theo giờ / theo ca, giao việc, nghỉ phép.
 
-First, run the development server:
+**Stack:** Next.js 15 (App Router, TypeScript, Tailwind) · Supabase (Postgres, Auth, Storage, RLS) · Vitest.
+
+## Chạy
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev     # http://localhost:3000
+npm test        # test hàm tính công / lương
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Cấu trúc
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Đường dẫn | Nội dung |
+|---|---|
+| `src/lib/payroll/attendance.ts` | Tính công 1 ca: giờ thường, trễ, về sớm, tăng ca, giờ đêm |
+| `src/lib/payroll/payslip.ts` | Tính phiếu lương 1 kỳ từ các ca + phụ cấp/thưởng/phạt |
+| `src/lib/payroll/payroll.test.ts` | Test cho 2 hàm trên |
+| `supabase/migrations/0001_init.sql` | Lược đồ DB, RLS, audit, ràng buộc trùng ca, khoá kỳ lương |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Quy tắc tính công & lương (mặc định — chỉnh được)
 
-## Learn More
+| Quy tắc | Mặc định | Ghi chú |
+|---|---|---|
+| Ân hạn đi trễ / về sớm | 5 phút | Trong ân hạn coi như đúng giờ |
+| Đến sớm | Không tính công | |
+| Tăng ca | Chỉ khi quản lý duyệt, tối thiểu 30 phút, làm tròn xuống 15 phút | |
+| Hệ số tăng ca | 150% ngày thường · 200% cuối tuần · 300% ngày lễ | BLLĐ 2019 Điều 98 (mức tối thiểu) |
+| Làm ngày lễ (giờ thường) | 300% | |
+| Giờ đêm 22h–6h | +30% giá giờ; tăng ca đêm thêm +20% | BLLĐ 2019 Điều 98 |
+| Lương theo ca | Quy ra giá giờ = giá ca ÷ số giờ ca → trễ/về sớm trừ theo tỷ lệ | |
+| Quên chấm ra | Không tự đoán giờ; chặn chốt lương tới khi chấm công bù | |
+| Làm tròn thực lĩnh | Không làm tròn | Đặt 1000 để tròn nghìn |
 
-To learn more about Next.js, take a look at the following resources:
+Tiền là số nguyên VND. Mọi thay đổi chấm công và lương được ghi vào `audit_logs`.
+Kỳ lương đã chốt thì DB từ chối sửa các khoản lương của kỳ đó.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Lộ trình
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. Nhân viên, ca mẫu, xếp ca tuần, đăng nhập 3 vai trò (Chủ / Quản lý / Nhân viên)
+2. Chấm công GPS + selfie, duyệt công, chấm công bù
+3. Bảng lương, thưởng/phạt, phiếu lương, xuất Excel/PDF
+4. Giao việc theo ca, nghỉ phép / đổi ca
 
-## Deploy on Vercel
+## Dữ liệu cá nhân
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Ảnh selfie và vị trí là dữ liệu cá nhân (Luật BVDLCN 91/2025/QH15). App ghi nhận thời điểm nhân viên
+đồng ý (`employees.photo_consent_at`); ảnh nằm trong bucket riêng tư, chỉ xem qua signed URL.
