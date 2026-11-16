@@ -88,7 +88,7 @@ export const unreadCount = cache(async (employeeId: string) => {
 export async function teammates(branchId: string, date: string, around?: { starts_at: string; ends_at: string }, excludeId?: string) {
   const { data } = await admin()
     .from("schedules")
-    .select("id, employee_id, starts_at, ends_at, shift_templates(name), employees!inner(full_name, positions(name))")
+    .select("id, employee_id, starts_at, ends_at, shift_templates(name), employees!schedules_employee_id_fkey!inner(full_name, positions(name))")
     .eq("branch_id", branchId)
     .eq("work_date", date)
     .eq("status", "approved")
