@@ -236,7 +236,7 @@ async function main() {
   // ── Chấm công bù đang chờ cho ca quên chấm ra ──
   if (anMissing) {
     const s = sch.find((x) => x.id === anMissing.schedule_id);
-    await db.from("missed_punches").insert({ attendance_id: anMissing.id, employee_id: emp.NV003.id, requested_check_out: new Date(Date.parse(s.ends_at) + 10 * 60000).toISOString(), reason: "Hết ca đông khách, em dọn xong vội về quên bấm" });
+    await db.from("missed_punches").insert({ attendance_id: anMissing.id, employee_id: emp.NV003.id, requested_check_out: new Date(Date.parse(s.ends_at) + 10 * 60000).toISOString(), requested_at: new Date(Date.parse(s.ends_at) + 10 * 60000).toISOString(), kind: "check_out", reason: "Hết ca đông khách, em dọn xong vội về quên bấm" });
   }
 
   // ── Đơn từ ──

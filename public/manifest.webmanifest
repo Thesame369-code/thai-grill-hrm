@@ -1,13 +1,16 @@
 {
-  "name": "Quán Nướng · Nhân sự",
-  "short_name": "Nhân sự",
-  "description": "Xếp ca, chấm công, tính lương",
-  "start_url": "/hom-nay",
+  "name": "Ghiền Thái · Nhân sự",
+  "short_name": "Ghiền Thái",
+  "description": "Xếp ca, chấm công, phiếu lương",
+  "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#faf6f0",
-  "theme_color": "#1c1714",
+  "background_color": "#fafafa",
+  "theme_color": "#facc15",
   "lang": "vi",
   "icons": [
-    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    { "src": "/brand/app-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/app-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/app-icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

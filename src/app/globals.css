@@ -1,43 +1,108 @@
 @import "tailwindcss";
 
-/* Bảng màu: than (charcoal) + lửa than (ember) trên nền kem. */
+/*
+ * Design tokens — khớp với design system trong Figma (collection `color`, theme vàng Ghiền Thái).
+ * Tên giữ nguyên như biến Figma để đối chiếu: background-*, object-*, border-*.
+ */
 @theme {
-  --color-cream: #faf6f0;
-  --color-paper: #ffffff;
-  --color-line: #ebe4da;
-  --color-ink: #1f1a17;
-  --color-muted: #77695d;
-  --color-char-900: #1c1714;
-  --color-char-800: #2a231f;
-  --color-char-700: #3b322c;
-  --color-ember-50: #fff4ed;
-  --color-ember-100: #ffe4d1;
-  --color-ember-500: #f05a1a;
-  --color-ember-600: #d9480f;
-  --color-ember-700: #b33a0c;
-  --color-chili: #c8102e;
-  --color-basil: #2f7d32;
-  --font-sans: var(--font-be-vietnam), ui-sans-serif, system-ui, sans-serif;
+  --color-surface: #ffffff;
+  --color-muted: #fafafa;
+  --color-subtle: #f5f5f5;
+  --color-emphasized: #e5e5e5;
+  --color-inverted: #171717;
+  --color-inverted-2: #262626;
+  --color-yellow: #facc15;           /* background-interactive */
+  --color-yellow-soft: #fefce8;      /* background-interactive-muted */
+  --color-yellow-band: #fef9c3;      /* nền dải vàng nhạt trang chi tiết */
+  --color-yellow-ink: #a16207;       /* object-interactive */
+  --color-yellow-bright: #fde047;    /* object-interactive-inverted */
+  --color-yellow-line: #eab308;      /* border-interactive */
+  --color-red: #dc2626;              /* background-accent / object-accent */
+  --color-red-soft: #fef2f2;         /* background-accent-muted */
+  --color-red-subtle: #fee2e2;       /* background-negative-muted */
+  --color-green: #15803d;            /* positive */
+  --color-green-soft: #dcfce7;       /* background-positive-muted */
+  --color-green-bright: #22c55e;
+  --color-amber: #d97706;            /* object-warning */
+  --color-amber-soft: #fef3c7;       /* background-warning-muted */
+  --color-amber-bg: #fcd34d;         /* background-warning */
+  --color-ink: #0a0a0a;              /* object-primary */
+  --color-ink-2: #737373;            /* object-secondary */
+  --color-ink-3: #a3a3a3;
+  --color-line: #d4d4d4;             /* border */
+  --color-line-soft: #e5e5e5;        /* border-muted */
+  --color-line-dark: #404040;        /* border-muted-inverted */
+  --color-disabled: #e2e8f0;
+  --color-disabled-ink: #94a3b8;
+  --color-brand-red: #8e1c2b;        /* logo đỏ đô */
+  --color-brand-gold: #f2c230;       /* logo vàng kim */
+  --color-brand-cream: #fbf3e4;
+
+  --font-sans: var(--font-mona), ui-sans-serif, system-ui, sans-serif;
+  --font-logo: var(--font-chakra), var(--font-mona), sans-serif;
+  --font-tag: var(--font-bai), var(--font-mona), sans-serif;
+
+  --radius-tile: 20px;
+  --radius-card: 28px;   /* rounded-3xl */
+  --radius-pill: 32px;   /* rounded-4xl */
+
+  --shadow-low: 0 2px 8px 0 rgba(0, 0, 0, 0.1);
+  --shadow-mid: 0 4px 12px 0 rgba(0, 0, 0, 0.1);
+  --shadow-high: 0 8px 24px 0 rgba(0, 0, 0, 0.1);
 }
+
+/* Thang chữ (Figma text styles, Mona Sans) */
+@utility t-display { font-size: 33px; line-height: 40px; font-weight: 700; }
+@utility t-display-xs { font-size: 28px; line-height: 36px; font-weight: 700; }
+@utility t-heading-lg { font-size: 28px; line-height: 36px; font-weight: 600; }
+@utility t-heading { font-size: 23px; line-height: 32px; font-weight: 600; }
+@utility t-heading-sm { font-size: 19px; line-height: 28px; font-weight: 600; }
+@utility t-title { font-size: 16px; line-height: 24px; font-weight: 600; }
+@utility t-title-sm { font-size: 13px; line-height: 20px; font-weight: 600; }
+@utility t-title-xs { font-size: 11px; line-height: 16px; font-weight: 600; }
+@utility t-body { font-size: 14px; line-height: 24px; font-weight: 400; }
+@utility t-label { font-size: 16px; line-height: 24px; font-weight: 600; }
+@utility t-caption { font-size: 11px; line-height: 20px; font-weight: 400; letter-spacing: 0.22px; }
 
 html {
   -webkit-tap-highlight-color: transparent;
+  background: #ece9e2;
 }
 
 body {
-  background: var(--color-cream);
+  background: #ece9e2;
   color: var(--color-ink);
   font-family: var(--font-sans);
+  font-feature-settings: "tnum" 0;
 }
 
-/* Ẩn thanh cuộn ngang trên dải chọn ngày nhưng vẫn cuộn được. */
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-.no-scrollbar {
-  scrollbar-width: none;
+.tabular { font-variant-numeric: tabular-nums; }
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+.pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 12px); }
+
+/* Hoạ tiết kim cương Thái ở mép dải vàng */
+.thai-diamonds {
+  background-image: url("/brand/pattern-thai-diamonds.svg");
+  background-repeat: repeat-x;
+  background-size: 390px 14px;
 }
 
-.pb-safe {
-  padding-bottom: env(safe-area-inset-bottom);
+@keyframes shimmer {
+  0% { background-position: -400px 0; }
+  100% { background-position: 400px 0; }
 }
+.skeleton {
+  background: linear-gradient(90deg, #ececec 25%, #f6f6f6 37%, #ececec 63%);
+  background-size: 800px 100%;
+  animation: shimmer 1.4s ease infinite;
+}
+
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: scale(1); } }
+.animate-sheet { animation: sheet-up 0.22s ease-out; }
+.animate-fade { animation: fade-in 0.18s ease-out; }
+.animate-pop { animation: pop-in 0.18s ease-out; }

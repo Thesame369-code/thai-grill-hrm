@@ -60,9 +60,10 @@ export function toMe(r: any): Me {
 /** Nhân viên đang đăng nhập (null nếu chưa đăng nhập / đã nghỉ việc). */
 export const getMe = cache(async (): Promise<Me | null> => {
   const sb = await authClient();
-  const { data } = await sb.auth.getUser();
-  if (!data.user) return null;
-  const { data: row } = await admin().from("employees").select(EMPLOYEE_COLUMNS).eq("user_id", data.user.id).maybeSingle();
+  const { data } = await sb.auth.getClaims();
+  const uid = data?.claims?.sub;
+  if (!uid) return null;
+  const { data: row } = await admin().from("employees").select(EMPLOYEE_COLUMNS).eq("user_id", uid).maybeSingle();
   if (!row || row.status !== "active") return null;
   return toMe(row);
 });
@@ -86,7 +87,7 @@ export async function actor(roles?: Role[]): Promise<Me> {
 
 export class ActionError extends Error {}
 
-export type ActionResult<T = undefined> = { ok: true; data?: T; message?: string } | { ok: false; error: string };
+export type ActionResult<T = any> = { ok: true; data?: T; message?: string } | { ok: false; error: string };
 
 /** Bọc server action: lỗi nghiệp vụ → {ok:false}, lỗi khác → log và báo chung. */
 export async function run<T>(fn: () => Promise<T | void>, message?: string): Promise<ActionResult<T>> {

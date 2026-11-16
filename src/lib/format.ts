@@ -66,7 +66,8 @@ export function relativeDay(iso: string, today: string): string {
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/);
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return ((parts.at(-2)?.[0] ?? "") + (parts.at(-1)?.[0] ?? "")).toUpperCase();
+  // Tên gọi + chữ đầu họ: "Nguyễn Văn An" → "AN", "Nguyễn Thu Hạnh" → "HN"
+  return ((parts.at(-1)?.[0] ?? "") + (parts[0]?.[0] ?? "")).toUpperCase();
 }
 
 /** "Nguyễn Văn An" → "Văn An" */

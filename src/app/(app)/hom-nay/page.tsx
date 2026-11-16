@@ -1,246 +1,168 @@
-"use client";
-
+import type { Metadata } from "next";
 import Link from "next/link";
-import { useMemo } from "react";
-import { IconAlert, IconCalendar, IconChevronRight, IconFlame, IconMoon } from "@/components/icons";
-import { Avatar, Badge, Card, cx } from "@/components/ui";
-import { useHrm } from "@/lib/demo/store";
-import {
-  addDays,
-  dayMonth,
-  formatHours,
-  fullDate,
-  mondayOf,
-  timeVN,
-  todayVN,
-  weekdayLong,
-} from "@/lib/schedule";
-import type { Schedule } from "@/lib/types";
+import { Icon, type IconName } from "@/components/icons";
+import { BrandBand, Page, RoundIconLink } from "@/components/shell";
+import { Avatar, ButtonLink, cx, LogoBadge, Pill, Ring, SectionTitle, SeeAll } from "@/components/ui";
+import { firstName, greeting, hhmm, minutesLong, shortName, vnd } from "@/lib/format";
+import { requireMe } from "@/lib/server/auth";
+import { currentShift, shiftName, teammates, unreadCount } from "@/lib/server/queries";
+import { admin } from "@/lib/supabase/admin";
+import { todayVN } from "@/lib/schedule";
 
-function paidMinutes(s: Schedule) {
-  return Math.round((Date.parse(s.endsAt) - Date.parse(s.startsAt)) / 60000) - s.unpaidBreakMinutes;
-}
+export const metadata: Metadata = { title: "Hôm nay" };
 
-function greeting() {
-  const h = (new Date().getUTCHours() + 7) % 24;
-  if (h < 11) return "Chào buổi sáng";
-  if (h < 14) return "Chào buổi trưa";
-  if (h < 18) return "Chào buổi chiều";
-  return "Chào buổi tối";
-}
+const TILES: { href: string; label: string; icon: IconName }[] = [
+  { href: "/lich", label: "Lịch ca", icon: "calendar" },
+  { href: "/cham-cong", label: "Chấm công", icon: "scan" },
+  { href: "/don-tu/nghi/moi", label: "Xin nghỉ", icon: "leave" },
+  { href: "/phieu-luong", label: "Phiếu lương", icon: "wallet" },
+  { href: "/viec-ca", label: "Việc ca", icon: "task" },
+];
 
-export default function TodayPage() {
-  const { me, canManage, schedules, templates, employees, positions } = useHrm();
+export default async function TodayPage() {
+  const me = await requireMe();
   const today = todayVN();
-  const tplById = useMemo(() => new Map(templates.map((t) => [t.id, t])), [templates]);
-  const empById = useMemo(() => new Map(employees.map((e) => [e.id, e])), [employees]);
-  const posById = useMemo(() => new Map(positions.map((p) => [p.id, p.name])), [positions]);
-  if (!me) return null;
-
-  const live = schedules.filter((s) => s.status !== "cancelled");
-  const todays = live.filter((s) => s.workDate === today).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
-  const mine = live.filter((s) => s.employeeId === me.id);
-  const myToday = mine.filter((s) => s.workDate === today);
-  const monday = mondayOf(today);
-  const myWeek = mine.filter((s) => s.workDate >= monday && s.workDate < addDays(monday, 7) && s.status === "approved");
-  const myUpcoming = mine
-    .filter((s) => s.workDate > today)
-    .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
-    .slice(0, 5);
-  const pending = live.filter((s) => s.status === "registered");
-  const firstName = me.fullName.trim().split(/\s+/).at(-1);
+  const [cur, unread, branch, payslip] = await Promise.all([
+    currentShift(me),
+    unreadCount(me.id),
+    admin().from("branches").select("name, address").eq("id", me.branchId).single().then((r) => r.data),
+    admin()
+      .from("payslips")
+      .select("id, net, status, payout_expected, payroll_periods!inner(period_start)")
+      .eq("employee_id", me.id)
+      .in("status", ["sent", "disputed"])
+      .order("sent_at", { ascending: false })
+      .limit(1)
+      .maybeSingle()
+      .then((r) => r.data as any),
+  ]);
+  const team = await teammates(me.branchId, cur?.shift.work_date ?? today, cur?.shift, me.id);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <p className="text-sm text-muted">
-          {weekdayLong(today)}, {fullDate(today)}
-        </p>
-        <h1 className="text-2xl font-bold tracking-tight">
-          {greeting()}, {firstName}
-        </h1>
-      </div>
-
-      {/* Ca của tôi hôm nay */}
-      {(!canManage || myToday.length > 0) && (
-        <section>
-          {myToday.length === 0 ? (
-            <Card className="flex items-center gap-3 p-4">
-              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-black/5 text-muted">
-                <IconMoon size={22} />
-              </span>
-              <div>
-                <div className="font-semibold">Hôm nay bạn nghỉ</div>
-                <div className="text-sm text-muted">Không có ca nào được xếp.</div>
-              </div>
-            </Card>
-          ) : (
-            myToday.map((s) => {
-              const t = tplById.get(s.shiftTemplateId);
-              const coworkers = todays.filter(
-                (o) => o.employeeId !== s.employeeId && o.startsAt < s.endsAt && s.startsAt < o.endsAt,
-              ).length;
-              return (
-                <div key={s.id} className="relative overflow-hidden rounded-3xl bg-char-900 p-5 text-white">
-                  <div className="absolute -top-10 -right-8 h-40 w-40 rounded-full bg-ember-500/25 blur-2xl" />
-                  <div className="relative">
-                    <div className="flex items-center gap-2 text-sm text-white/60">
-                      <IconFlame size={16} className="text-ember-500" /> Ca của bạn hôm nay
-                      {s.status === "registered" && <Badge tone="amber">Chờ duyệt</Badge>}
-                    </div>
-                    <div className="mt-2 text-3xl font-bold tabular-nums">
-                      {timeVN(s.startsAt)} – {timeVN(s.endsAt)}
-                    </div>
-                    <div className="mt-1 text-white/70">
-                      {t?.name} · {formatHours(paidMinutes(s))} · {coworkers} người làm cùng
-                    </div>
-                    <button
-                      disabled
-                      className="mt-5 h-12 w-full rounded-2xl bg-ember-500 font-semibold text-white opacity-60"
-                      title="Chấm công GPS + selfie sẽ có ở bước 2"
-                    >
-                      Chấm công vào ca · sắp có
-                    </button>
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </section>
-      )}
-
-      {/* Quản lý: tổng quan */}
-      {canManage && (
-        <section className="grid grid-cols-3 gap-3">
-          <Stat label="Ca hôm nay" value={todays.length} />
-          <Stat label="Người đi làm" value={new Set(todays.map((s) => s.employeeId)).size} />
-          <Link href="/lich?xem=cho-duyet" className="block">
-            <Stat label="Chờ duyệt" value={pending.length} highlight={pending.length > 0} />
-          </Link>
-        </section>
-      )}
-
-      {canManage && pending.length > 0 && (
-        <Link
-          href="/lich?xem=cho-duyet"
-          className="flex items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4"
-        >
-          <IconAlert size={22} className="shrink-0 text-amber-700" />
-          <div className="flex-1 text-sm">
-            <b>{pending.length} ca</b> nhân viên tự đăng ký đang chờ bạn duyệt
+    <Page nav={{ role: me.role }}>
+      <BrandBand height={300}>
+        <div className="flex items-center gap-3 pt-2 pb-4">
+          <div className="min-w-0 flex-1">
+            <p className="t-body opacity-70">{greeting()}</p>
+            <h1 className="t-heading-lg truncate">{me.fullName}</h1>
           </div>
-          <IconChevronRight size={18} className="text-amber-700" />
-        </Link>
-      )}
-
-      {/* Đội hình hôm nay */}
-      <section>
-        <div className="mb-2 flex items-center justify-between">
-          <h2 className="font-bold">Đội hình hôm nay</h2>
-          <Link href="/lich" className="text-sm font-semibold text-ember-600">
-            Xem lịch tuần
-          </Link>
+          <RoundIconLink href="/thong-bao" icon="bell" label="Thông báo" dot={unread > 0} />
+          <Link href="/toi" aria-label="Tôi"><Avatar name={me.fullName} size={44} /></Link>
         </div>
-        {todays.length === 0 ? (
-          <Card className="p-4 text-sm text-muted">Chưa xếp ca nào cho hôm nay.</Card>
-        ) : (
-          <Card className="divide-y divide-line">
-            {templates
-              .filter((t) => todays.some((s) => s.shiftTemplateId === t.id))
-              .map((t) => {
-                const rows = todays.filter((s) => s.shiftTemplateId === t.id);
-                return (
-                  <div key={t.id} className="p-4">
-                    <div className="mb-2.5 flex items-center gap-2">
-                      <span className="h-2.5 w-2.5 rounded-full" style={{ background: t.color }} />
-                      <span className="font-semibold">{t.name}</span>
-                      <span className="text-sm text-muted tabular-nums">
-                        {t.startTime}–{t.endTime}
-                      </span>
-                      <span className="ml-auto text-sm text-muted">{rows.length} người</span>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {rows.map((s) => {
-                        const e = empById.get(s.employeeId);
-                        if (!e) return null;
-                        return (
-                          <span
-                            key={s.id}
-                            className={cx(
-                              "inline-flex items-center gap-1.5 rounded-full border py-1 pr-3 pl-1 text-sm",
-                              e.id === me.id ? "border-ember-500 bg-ember-50" : "border-line",
-                            )}
-                          >
-                            <Avatar name={e.fullName} size={24} />
-                            {e.fullName.split(" ").at(-1)}
-                            <span className="text-xs text-muted">
-                              {e.positionId ? posById.get(e.positionId) : ""}
-                            </span>
-                          </span>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-          </Card>
-        )}
-      </section>
 
-      {/* Nhân viên: tuần này + ca sắp tới */}
-      {!canManage && (
-        <section>
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="font-bold">Ca sắp tới</h2>
-            <span className="text-sm text-muted">
-              Tuần này: {myWeek.length} ca · {formatHours(myWeek.reduce((t, s) => t + paidMinutes(s), 0))}
-            </span>
+        <div className="flex items-center gap-3 rounded-full bg-surface p-2 shadow-[var(--shadow-low)]">
+          <span className="inline-flex size-9 items-center justify-center rounded-full bg-red-soft text-red"><Icon name="pin" size={18} /></span>
+          <div className="min-w-0 flex-1">
+            <p className="t-caption text-ink-2">Chi nhánh</p>
+            <p className="t-title-sm truncate">{branch?.name} · {branch?.address?.split(",")[0]}</p>
           </div>
-          {myUpcoming.length === 0 ? (
-            <Card className="flex items-center justify-between gap-3 p-4">
-              <span className="text-sm text-muted">Chưa có ca nào sắp tới.</span>
-              <Link href="/lich" className="text-sm font-semibold text-ember-600">
-                Đăng ký ca
-              </Link>
-            </Card>
-          ) : (
-            <Card className="divide-y divide-line">
-              {myUpcoming.map((s) => {
-                const t = tplById.get(s.shiftTemplateId);
-                return (
-                  <div key={s.id} className="flex items-center gap-3 p-3.5">
-                    <div className="w-12 text-center leading-tight">
-                      <div className="text-xs text-muted">{weekdayLong(s.workDate).replace("Thứ ", "T.")}</div>
-                      <div className="font-bold tabular-nums">{dayMonth(s.workDate)}</div>
-                    </div>
-                    <span className="h-9 w-1 rounded-full" style={{ background: t?.color }} />
-                    <div className="flex-1">
-                      <div className="font-semibold">{t?.name}</div>
-                      <div className="text-sm text-muted tabular-nums">
-                        {timeVN(s.startsAt)} – {timeVN(s.endsAt)}
-                      </div>
-                    </div>
-                    {s.status === "registered" && <Badge tone="amber">Chờ duyệt</Badge>}
-                  </div>
-                );
-              })}
-            </Card>
-          )}
-        </section>
-      )}
+        </div>
 
-      <p className="flex items-center gap-2 text-xs text-muted">
-        <IconCalendar size={14} /> Bản demo · dữ liệu lưu trên trình duyệt này
-      </p>
+        <ShiftHero cur={cur} />
+      </BrandBand>
+
+      <div className="mt-4 flex flex-col gap-4 px-4">
+        <div className="flex gap-2">
+          {TILES.map((t) => (
+            <Link key={t.href} href={t.href} className="flex min-w-0 flex-1 flex-col items-center gap-2">
+              <span className={cx("inline-flex size-[58px] items-center justify-center rounded-[20px]", t.icon === "scan" ? "bg-yellow" : "bg-surface shadow-[var(--shadow-low)]")}>
+                <Icon name={t.icon} size={24} />
+              </span>
+              <span className="t-title-xs w-full truncate text-center">{t.label}</span>
+            </Link>
+          ))}
+        </div>
+
+        <SectionTitle right={<SeeAll href="/lich" />}>{cur ? `Đội hình ${cur.shift.work_date === today ? "hôm nay" : "ca tới"}` : "Đội hình hôm nay"}</SectionTitle>
+        {team.length === 0 ? (
+          <p className="t-body rounded-[24px] bg-surface p-4 text-ink-2 shadow-[var(--shadow-low)]">Chưa có ai khác trong ca này.</p>
+        ) : (
+          <div className="no-scrollbar -mx-4 flex gap-2.5 overflow-x-auto px-4 pb-1">
+            {team.slice(0, 8).map((t) => (
+              <div key={t.id + t.starts_at} className="flex w-[112px] shrink-0 flex-col items-center gap-2 rounded-[28px] bg-surface px-2 py-4 shadow-[var(--shadow-low)]">
+                <Avatar name={t.name} size={44} />
+                <div className="w-full text-center">
+                  <p className="t-title-sm truncate">{shortName(t.name)}</p>
+                  <p className="t-caption truncate text-ink-2">{t.position ?? "—"}</p>
+                </div>
+                <span className="t-title-xs inline-flex items-center gap-1 rounded-full bg-subtle px-2 py-1"><Icon name="clock" size={12} />{hhmm(t.starts_at)}–{hhmm(t.ends_at)}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {payslip && (
+          <div className="flex items-center gap-3 rounded-[28px] bg-surface p-4 shadow-[var(--shadow-low)]">
+            <Ring value={0.75} size={48}><Icon name="wallet" size={14} /></Ring>
+            <div className="min-w-0 flex-1">
+              <p className="t-title-sm">Phiếu lương tháng {Number(payslip.payroll_periods.period_start.slice(5, 7))}</p>
+              <p className="t-caption text-ink-2">
+                {vnd(payslip.net)} · {payslip.status === "disputed" ? "đang xem xét sai sót" : "chờ bạn xác nhận"}
+              </p>
+            </div>
+            <ButtonLink href={`/phieu-luong/${payslip.id}`} variant="dark" size="md">Xem</ButtonLink>
+          </div>
+        )}
+      </div>
+    </Page>
+  );
+}
+
+function ShiftHero({ cur }: { cur: Awaited<ReturnType<typeof currentShift>> }) {
+  if (!cur) {
+    return (
+      <div className="mt-4 rounded-[28px] bg-inverted p-5 text-white shadow-[var(--shadow-mid)]">
+        <div className="flex items-start gap-3">
+          <div className="flex-1">
+            <Pill tone="dark" icon="moon">HÔM NAY BẠN NGHỈ</Pill>
+            <p className="t-heading mt-2 text-yellow-bright">Không có ca</p>
+            <p className="t-body opacity-80">Xem lịch hoặc nhận thêm ca trống</p>
+          </div>
+          <LogoBadge size={92} />
+        </div>
+        <div className="mt-4 flex gap-2">
+          <ButtonLink href="/lich" variant="primary" size="md" full>Xem lịch</ButtonLink>
+          <ButtonLink href="/ca-trong" variant="outline" size="md" full className="border-line-dark bg-transparent text-white">Ca trống</ButtonLink>
+        </div>
+      </div>
+    );
+  }
+  const { shift, att, state } = cur;
+  const start = Date.parse(shift.starts_at), end = Date.parse(shift.ends_at), now = Date.now();
+  const total = Math.round((end - start) / 60000) - shift.unpaid_break_minutes;
+  const progress = state === "before" ? 0 : Math.min(100, ((now - start) / (end - start)) * 100);
+  let middle: string;
+  if (state === "in") middle = now > end ? `Hết ca · +${minutesLong(Math.round((now - end) / 60000))}` : `Đang trong ca · còn ${minutesLong(Math.round((end - now) / 60000))}`;
+  else if (state === "done") middle = `Đã xong ca · ra ${hhmm(att!.check_out)}`;
+  else if (now < start) middle = `Còn ${minutesLong(Math.round((start - now) / 60000))} · ${Math.round(total / 60)}h ca`;
+  else middle = `Bạn đang trễ ${minutesLong(Math.round((now - start) / 60000))}`;
+  const isToday = shift.work_date === todayVN();
+  return (
+    <div className="mt-4 rounded-[28px] bg-inverted p-5 text-white shadow-[var(--shadow-mid)]">
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <Pill tone="accent" icon="flame">{isToday ? "CA CỦA BẠN HÔM NAY" : "CA TỚI CỦA BẠN"}</Pill>
+          <p className="t-display tabular mt-2 whitespace-nowrap text-[clamp(24px,8vw,33px)] text-yellow-bright">{hhmm(shift.starts_at)} – {hhmm(shift.ends_at)}</p>
+          <p className="t-body opacity-80">{shiftName(shift)}{isToday ? "" : ` · ${shift.work_date.slice(8, 10)}/${shift.work_date.slice(5, 7)}`}{att?.check_in ? ` · vào ${hhmm(att.check_in)}` : ""}</p>
+        </div>
+        <LogoBadge size={92} />
+      </div>
+      <div className="mt-3">
+        <div className="h-1.5 overflow-hidden rounded-full bg-line-dark"><div className="h-full rounded-full bg-yellow" style={{ width: `${Math.max(2, progress)}%` }} /></div>
+        <div className="t-caption mt-1.5 flex">
+          <span className="opacity-60">{hhmm(shift.starts_at)}</span>
+          <span className={cx("flex-1 text-center", state === "before" && now > start ? "text-red-subtle" : "text-yellow-bright")}>{middle}</span>
+          <span className="opacity-60">{hhmm(shift.ends_at)}</span>
+        </div>
+      </div>
+      {state === "done" ? (
+        <span className="t-label mt-4 flex min-h-[48px] items-center justify-center gap-2 rounded-[32px] bg-line-dark text-white/70"><Icon name="check" size={18} /> Đã chấm công ra</span>
+      ) : (
+        <ButtonLink href="/cham-cong" variant="primary" size="md" full className="mt-4">
+          {state === "in" ? "Chấm công ra ca" : "Chấm công vào ca"}
+        </ButtonLink>
+      )}
     </div>
   );
 }
 
-function Stat({ label, value, highlight }: { label: string; value: number; highlight?: boolean }) {
-  return (
-    <Card className={cx("p-3.5", highlight && "border-amber-300 bg-amber-50")}>
-      <div className={cx("text-2xl font-bold tabular-nums", highlight && "text-amber-800")}>{value}</div>
-      <div className="text-xs text-muted">{label}</div>
-    </Card>
-  );
-}

@@ -15,10 +15,11 @@ export async function middleware(req: NextRequest) {
       },
     },
   });
-  const { data } = await supabase.auth.getUser();
+  // getClaims xác thực JWT tại chỗ (khoá bất đối xứng) — không tốn 1 lượt gọi mạng mỗi request.
+  const { data } = await supabase.auth.getClaims();
   const path = req.nextUrl.pathname;
   const isPublic = PUBLIC.some((p) => path === p || path.startsWith(p + "/"));
-  if (!data.user && !isPublic && path !== "/") {
+  if (!data?.claims && !isPublic && path !== "/") {
     const url = req.nextUrl.clone();
     url.pathname = "/dang-nhap";
     url.search = "";
