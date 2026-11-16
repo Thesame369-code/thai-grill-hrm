@@ -13,6 +13,20 @@ npm run dev     # http://localhost:3000
 npm test        # test hàm tính công / lương
 ```
 
+## Chế độ demo
+
+Chưa nối Supabase: app chạy với dữ liệu mẫu lưu trong trình duyệt (`src/lib/demo/`).
+Trang đăng nhập cho chọn vai trò và một người để xem app dưới góc nhìn của họ.
+Các trang chỉ dùng `useHrm()`; khi nối Supabase chỉ thay phần triển khai trong `src/lib/demo/store.tsx`.
+
+| Trang | Ai dùng | Làm gì |
+|---|---|---|
+| `/dang-nhap` | Mọi người | Chọn người đăng nhập (demo) |
+| `/hom-nay` | Mọi người | Ca của tôi hôm nay, đội hình hôm nay; quản lý thấy số ca chờ duyệt |
+| `/lich` | Mọi người | Lịch theo ngày / cả tuần; quản lý xếp ca, duyệt, copy tuần trước; nhân viên tự đăng ký ca |
+| `/nhan-vien` | Chủ, quản lý | Thêm / sửa nhân viên, vị trí, cách trả lương |
+| `/ca-mau` | Chủ, quản lý | Khung giờ ca, nghỉ giữa ca, hệ số, giá ca riêng |
+
 ## Cấu trúc
 
 | Đường dẫn | Nội dung |
@@ -20,6 +34,9 @@ npm test        # test hàm tính công / lương
 | `src/lib/payroll/attendance.ts` | Tính công 1 ca: giờ thường, trễ, về sớm, tăng ca, giờ đêm |
 | `src/lib/payroll/payslip.ts` | Tính phiếu lương 1 kỳ từ các ca + phụ cấp/thưởng/phạt |
 | `src/lib/payroll/payroll.test.ts` | Test cho 2 hàm trên |
+| `src/lib/schedule.ts` | Ngày giờ VN, ghép ca mẫu thành giờ thực, phát hiện trùng ca, copy tuần (có test) |
+| `src/lib/demo/` | Dữ liệu mẫu + kho dữ liệu demo (localStorage) |
+| `src/app/(app)/` | Các trang sau đăng nhập |
 | `supabase/migrations/0001_init.sql` | Lược đồ DB, RLS, audit, ràng buộc trùng ca, khoá kỳ lương |
 
 ## Quy tắc tính công & lương (mặc định — chỉnh được)

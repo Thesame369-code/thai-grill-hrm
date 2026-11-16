@@ -1,0 +1,13 @@
+{
+  "name": "Quán Nướng · Nhân sự",
+  "short_name": "Nhân sự",
+  "description": "Xếp ca, chấm công, tính lương",
+  "start_url": "/hom-nay",
+  "display": "standalone",
+  "background_color": "#faf6f0",
+  "theme_color": "#1c1714",
+  "lang": "vi",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

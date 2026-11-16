@@ -1,26 +1,43 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Bảng màu: than (charcoal) + lửa than (ember) trên nền kem. */
+@theme {
+  --color-cream: #faf6f0;
+  --color-paper: #ffffff;
+  --color-line: #ebe4da;
+  --color-ink: #1f1a17;
+  --color-muted: #77695d;
+  --color-char-900: #1c1714;
+  --color-char-800: #2a231f;
+  --color-char-700: #3b322c;
+  --color-ember-50: #fff4ed;
+  --color-ember-100: #ffe4d1;
+  --color-ember-500: #f05a1a;
+  --color-ember-600: #d9480f;
+  --color-ember-700: #b33a0c;
+  --color-chili: #c8102e;
+  --color-basil: #2f7d32;
+  --font-sans: var(--font-be-vietnam), ui-sans-serif, system-ui, sans-serif;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-cream);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+/* Ẩn thanh cuộn ngang trên dải chọn ngày nhưng vẫn cuộn được. */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
 }
