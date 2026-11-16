@@ -71,7 +71,10 @@ export async function decideLeave(_: unknown, fd: FormData): Promise<ActionResul
       for (const s of shifts ?? []) {
         await db.from("schedules").update({ status: "cancelled" }).eq("id", s.id);
         removed++;
-        if (postOpen) await db.from("open_shifts").insert({ branch_id: s.branch_id, shift_template_id: s.shift_template_id, position_id: (r as any).employees?.position_id, work_date: s.work_date, starts_at: s.starts_at, ends_at: s.ends_at, unpaid_break_minutes: s.unpaid_break_minutes, reason: `${shortName((r as any).employees?.full_name)} nghỉ phép`, posted_by: me.id });
+        if (postOpen) {
+          const { error: oe } = await db.from("open_shifts").insert({ branch_id: s.branch_id, shift_template_id: s.shift_template_id, position_id: (r as any).employees?.position_id, work_date: s.work_date, starts_at: s.starts_at, ends_at: s.ends_at, unpaid_break_minutes: s.unpaid_break_minutes, reason: `${shortName((r as any).employees?.full_name)} nghỉ phép`, posted_by: me.id });
+          if (oe) throw new ActionError("Đã duyệt nhưng không đăng được ca trống: " + oe.message);
+        }
       }
     }
     await notify(r.employee_id, { kind: "leave", title: `Đơn nghỉ ${ddmm(r.from_date)}${r.to_date !== r.from_date ? `–${ddmm(r.to_date)}` : ""} ${approve ? "đã được duyệt" : "bị từ chối"}`, body: note ? `${shortName(me.fullName)}: “${note}”` : undefined, link: `/don-tu/nghi-${id}` });

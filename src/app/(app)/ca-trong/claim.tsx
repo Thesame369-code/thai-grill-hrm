@@ -11,6 +11,7 @@ export function ClaimButton({ id, label, claim }: { id: string; label: string; c
   const [conflict, setConflict] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const router = useRouter();
+  const leave = !!conflict && /nghỉ/i.test(conflict);
   const go = () =>
     start(async () => {
       const r = await claim(id);
@@ -37,9 +38,9 @@ export function ClaimButton({ id, label, claim }: { id: string; label: string; c
       <Dialog open={!!conflict} onClose={() => setConflict(null)}>
         <span className="mx-auto mb-3 inline-flex size-12 items-center justify-center rounded-full bg-red-soft text-red"><Icon name="alert" size={22} /></span>
         <h3 className="t-heading-sm">Không nhận được ca</h3>
-        <p className="t-body mt-2 text-ink-2">{conflict}. Hãy đổi hoặc nhường ca đang trùng trước.</p>
+        <p className="t-body mt-2 text-ink-2">{conflict}.{leave ? " Muốn đi làm ngày này, hãy huỷ đơn nghỉ trước." : " Hãy đổi hoặc nhường ca đang trùng trước."}</p>
         <div className="mt-5 flex flex-col gap-2">
-          <a href="/doi-ca" className={buttonClass("primary", "lg", true)}>Đổi ca đang trùng</a>
+          <a href={leave ? "/don-tu" : "/doi-ca"} className={buttonClass("primary", "lg", true)}>{leave ? "Xem đơn nghỉ" : "Đổi ca đang trùng"}</a>
           <button className={buttonClass("ghost", "lg", true)} onClick={() => setConflict(null)}>Đóng</button>
         </div>
       </Dialog>

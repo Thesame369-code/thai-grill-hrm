@@ -29,7 +29,7 @@ export default async function RuleSettings() {
   const pct = (v: number) => Math.round(v * 100);
   const today = todayVN();
   return (
-    <Page nav={{ role: me.role }}>
+    <Page>
       <BrandBand variant="soft" height={150}>
         <TopBar back="/quan-ly" title="Cài đặt" sub={(b as any).name} />
         <div className="mt-3"><SettingsTabs active="ngay-le" /></div>

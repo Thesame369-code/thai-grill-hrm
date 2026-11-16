@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { createContext, startTransition, useActionState, useContext, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { Icon } from "./icons";
 import { buttonClass, cx, fieldBox, type ButtonSize, type ButtonVariant } from "./ui";
@@ -14,9 +14,11 @@ type Action = (prev: Result | null, fd: FormData) => Promise<Result>;
  * Form gọi server action. Thành công: hiện toast (nếu có message) rồi chuyển trang (data.redirect) hoặc làm mới.
  * Lỗi: hiện toast đỏ + giữ nguyên dữ liệu đã nhập.
  */
+const PendingCtx = createContext(false);
+
 export function ActionForm({ action, children, className, onDone, redirectTo, id }: { action: Action; children: ReactNode; className?: string; onDone?: (r: Result) => void; redirectTo?: string; id?: string }) {
   const router = useRouter();
-  const [state, formAction] = useActionState(action, null);
+  const [state, formAction, pending] = useActionState(action, null);
   const handled = useRef<Result | null>(null);
   useEffect(() => {
     if (!state || handled.current === state) return;
@@ -29,14 +31,26 @@ export function ActionForm({ action, children, className, onDone, redirectTo, id
     else router.refresh();
   }, [state, router, onDone, redirectTo]);
   return (
-    <form id={id} action={formAction} className={className}>
-      {children}
+    // Gọi action qua onSubmit (không dùng prop action) để React không tự xoá dữ liệu đã nhập khi lỗi.
+    <form
+      id={id}
+      className={className}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (pending) return;
+        const fd = new FormData(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter);
+        startTransition(() => formAction(fd));
+      }}
+    >
+      <PendingCtx.Provider value={pending}>{children}</PendingCtx.Provider>
     </form>
   );
 }
 
 export function Submit({ children, variant = "primary", size = "lg", full = true, disabled, name, value, className, pendingText }: { children: ReactNode; variant?: ButtonVariant; size?: ButtonSize; full?: boolean; disabled?: boolean; name?: string; value?: string; className?: string; pendingText?: string }) {
-  const { pending } = useFormStatus();
+  const fs = useFormStatus();
+  const ctxPending = useContext(PendingCtx);
+  const pending = fs.pending || ctxPending;
   return (
     <button type="submit" name={name} value={value} disabled={disabled || pending} aria-busy={pending} className={cx(buttonClass(variant, size, full), className)}>
       {pending ? (

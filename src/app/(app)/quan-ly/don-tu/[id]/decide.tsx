@@ -13,8 +13,9 @@ export function LeaveDecision({ id, hasShifts, action }: { id: string; hasShifts
     <div className="flex flex-col gap-2">
       <ActionForm action={action} className="flex gap-2">
         <input type="hidden" name="id" value={id} /><input type="hidden" name="decision" value="approve" />
+        {hasShifts && <input type="hidden" name="post_open" value="1" />}
         <button type="button" className={buttonClass("outline", "lg", true)} onClick={() => setOpen(true)}>Từ chối</button>
-        {hasShifts ? <Submit name="post_open" value="1" full>Duyệt & đăng ca trống</Submit> : <Submit full>Duyệt đơn</Submit>}
+        <Submit full>{hasShifts ? "Duyệt & đăng ca trống" : "Duyệt đơn"}</Submit>
       </ActionForm>
       {hasShifts && (
         <ActionForm action={action}>

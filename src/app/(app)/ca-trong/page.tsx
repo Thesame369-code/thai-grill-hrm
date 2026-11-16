@@ -24,6 +24,13 @@ export default async function OpenShifts() {
     .gte("work_date", today)
     .lte("work_date", addDays(today, 14))
     .order("starts_at");
+  const { data: mineSch } = await admin().from("schedules").select("starts_at, ends_at, shift_templates(name)").eq("employee_id", me.id).neq("status", "cancelled").gte("work_date", addDays(today, -1)).lte("work_date", addDays(today, 15));
+  const { data: myLeaves } = await admin().from("leave_requests").select("from_date, to_date").eq("employee_id", me.id).eq("status", "approved").gte("to_date", today);
+  const clashOf = (o: any): string | null => {
+    if ((myLeaves ?? []).some((l) => l.from_date <= o.work_date && l.to_date >= o.work_date)) return "Bạn đã được duyệt nghỉ ngày này";
+    const m = ((mineSch ?? []) as any[]).find((m) => m.starts_at < o.ends_at && o.starts_at < m.ends_at);
+    return m ? `Trùng ${m.shift_templates?.name?.toLowerCase()} bạn đã có (${hhmm(m.starts_at)}–${hhmm(m.ends_at)})` : null;
+  };
   const list = ((data ?? []) as any[]).filter((o) => Date.parse(o.starts_at) > Date.now());
   const mine = list.filter((o) => !o.position_id || o.position_id === me.positionId);
   const others = list.length - mine.length;
@@ -54,6 +61,7 @@ export default async function OpenShifts() {
               <p className="t-title-sm text-ink-2">{d === today ? "Hôm nay" : d === addDays(today, 1) ? "Ngày mai" : weekdayLong(d)} · {ddmm(d)}</p>
               {mine.filter((o) => o.work_date === d).map((o) => {
                 const soon = Date.parse(o.starts_at) - Date.now() < 24 * 3600e3;
+                const clash = clashOf(o);
                 return (
                   <div key={o.id} className="rounded-[24px] bg-surface p-4 shadow-[var(--shadow-low)]">
                     <div className="flex items-start gap-3">
@@ -64,6 +72,7 @@ export default async function OpenShifts() {
                       </div>
                       <span className="t-title-sm shrink-0 rounded-full bg-green-soft px-2.5 py-1 text-green tabular">{pay(o)}</span>
                     </div>
+                    {clash && <p className="t-caption mt-2 rounded-[14px] bg-amber-soft px-3 py-1.5 text-amber">{clash}</p>}
                     <div className="mt-3"><ClaimButton id={o.id} label={`${o.shift_templates?.name ?? "Ca"} ${ddmm(o.work_date)} · ${hhmm(o.starts_at)}–${hhmm(o.ends_at)}`} claim={claimOpenShift} /></div>
                   </div>
                 );

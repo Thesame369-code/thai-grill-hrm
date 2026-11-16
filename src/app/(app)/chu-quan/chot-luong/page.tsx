@@ -36,7 +36,7 @@ export default async function ClosePayroll({ searchParams }: { searchParams: Pro
     const confirmed = list.filter((s) => s.status === "confirmed" || s.status === "paid").length;
     const disputed = list.filter((s) => s.status === "disputed").length;
     return (
-      <Page nav={{ role: me.role }}>
+      <Page>
         <BrandBand height={330}>
           <TopBar back="/quan-ly" title="Chốt lương" />
           {tabs}
@@ -70,7 +70,7 @@ export default async function ClosePayroll({ searchParams }: { searchParams: Pro
   const sum = (k: "basePay" | "overtimePay" | "nightPay" | "allowances" | "bonuses" | "penalties" | "deductions" | "lateDeduction") => preview.rows.reduce((t, r) => t + (r.built.payslip as any)[k], 0);
   const ready = bl.length === 0 && ended;
   return (
-    <Page nav={{ role: me.role }}>
+    <Page>
       <BrandBand height={330}>
         <TopBar back="/quan-ly" title="Chốt lương" />
         {tabs}
@@ -99,8 +99,8 @@ export default async function ClosePayroll({ searchParams }: { searchParams: Pro
           <KV label="Tăng ca">{vnd(sum("overtimePay"))}</KV>
           <KV label="Phụ cấp ca đêm">{vnd(sum("nightPay"))}</KV>
           <KV label="Phụ cấp & thưởng">{vnd(sum("allowances") + sum("bonuses"))}</KV>
-          <KV label="Phạt & khấu trừ" tone="red">−{vnd(sum("penalties") + sum("deductions"))}</KV>
-          <KV label="Trừ đi muộn" tone="red" last>−{vnd(sum("lateDeduction"))}</KV>
+          <KV label="Phạt & khấu trừ" tone={sum("penalties") + sum("deductions") ? "red" : undefined}>{sum("penalties") + sum("deductions") ? "−" : ""}{vnd(sum("penalties") + sum("deductions"))}</KV>
+          <KV label="Trừ đi muộn" tone={sum("lateDeduction") ? "red" : undefined} last>{sum("lateDeduction") ? "−" : ""}{vnd(sum("lateDeduction"))}</KV>
         </Card>
         <ButtonLink href={`/chu-quan/bang-luong?ky=${p.id}`} variant="outline" full><Icon name="list" size={18} />Xem bảng lương từng người</ButtonLink>
       </div>

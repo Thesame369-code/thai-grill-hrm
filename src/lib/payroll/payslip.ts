@@ -204,7 +204,7 @@ export function computePayslip(
 
   let basePay = sum(lines.map((l) => l.regularPay));
   let scheduledBasePay = sum(lines.map((l) => l.scheduledPay));
-  let lateDeduction = sum(lines.map((l) => l.lateDeduction));
+  const lateDeduction = sum(lines.map((l) => l.lateDeduction));
   if (emp.payType === "monthly") {
     const salary = emp.monthlySalary ?? 0;
     const unpaid = money((salary / MONTHLY_WORK_DAYS) * (emp.unpaidLeaveDays ?? 0));
