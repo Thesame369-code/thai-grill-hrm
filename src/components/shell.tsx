@@ -13,11 +13,10 @@ import type { Role } from "@/lib/server/auth";
  */
 export function BrandBand({ variant = "strong", height = 240, children, className }: { variant?: "strong" | "soft"; height?: number; children: ReactNode; className?: string }) {
   return (
-    <div className={cx("relative", className)}>
+    <div className={cx("relative pb-10", className)} style={{ minHeight: height }}>
       <div
         aria-hidden
-        className={cx("absolute inset-x-0 top-0 overflow-hidden rounded-b-[36px]", variant === "strong" ? "bg-yellow" : "bg-yellow-soft")}
-        style={{ height }}
+        className={cx("absolute inset-0 overflow-hidden rounded-b-[36px]", variant === "strong" ? "bg-yellow" : "bg-yellow-soft")}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -26,8 +25,8 @@ export function BrandBand({ variant = "strong", height = 240, children, classNam
           className={cx("absolute right-[-40px] w-[230px] rotate-[14deg]", variant === "strong" ? "opacity-[0.09]" : "opacity-[0.07]")}
           style={{ top: Math.max(10, height - 250) }}
         />
-        <div className="thai-diamonds absolute inset-x-0 h-[14px] opacity-70" style={{ top: height - 34 }} />
-        <div className="thai-diamonds absolute inset-x-0 h-[14px] -translate-x-2 opacity-70" style={{ top: height - 20 }} />
+        <div className="thai-diamonds absolute inset-x-0 h-[14px] opacity-70" style={{ bottom: 20 }} />
+        <div className="thai-diamonds absolute inset-x-0 h-[14px] -translate-x-2 opacity-70" style={{ bottom: 6 }} />
       </div>
       <div className="relative z-[1] px-4 pt-[max(env(safe-area-inset-top),16px)]">{children}</div>
     </div>

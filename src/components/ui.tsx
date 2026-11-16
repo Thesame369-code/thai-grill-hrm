@@ -189,7 +189,7 @@ export function Note({ tone = "yellow", icon, title, children, action, className
 export function EmptyState({ icon, title, children, action }: { icon: IconName; title: ReactNode; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center px-6 pt-2 text-center">
-      <span className="-mt-12 mb-4 inline-flex size-[76px] items-center justify-center rounded-full bg-yellow-soft ring-8 ring-yellow-soft/60">
+      <span className="mt-6 mb-4 inline-flex size-[76px] items-center justify-center rounded-full bg-yellow-soft ring-8 ring-yellow-soft/60">
         <span className="inline-flex size-14 items-center justify-center rounded-full bg-surface shadow-[var(--shadow-low)]">
           <Icon name={icon} size={24} />
         </span>

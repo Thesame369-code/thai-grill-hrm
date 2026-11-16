@@ -37,3 +37,11 @@ export async function previewCopyWeek(fromMonday: string, toMonday: string, bran
   return { total: (src ?? []).length, create: (src ?? []).length - skipLeave, skipLeave, existing: (dst ?? []).length };
 }
 
+
+/** Số ngày phép năm còn lại (trừ cả đơn đang chờ). */
+export async function leaveLeft(employeeId: string, quota: number): Promise<number> {
+  const y = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10).slice(0, 4);
+  const { data } = await admin().from("leave_requests").select("days").eq("employee_id", employeeId).eq("leave_type", "annual").in("status", ["approved", "pending"]).gte("from_date", `${y}-01-01`).lte("from_date", `${y}-12-31`);
+  return quota - (data ?? []).reduce((t, r) => t + Number(r.days), 0);
+}
+
