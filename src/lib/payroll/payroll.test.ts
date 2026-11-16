@@ -197,3 +197,27 @@ describe("computePayslip", () => {
     expect(p.blockers).toHaveLength(1);
   });
 });
+
+describe("computePayslip — giờ chuẩn ca, lương tháng, khấu trừ trễ", () => {
+  it("lương ca 280.000đ / 6h chuẩn: đúng ví dụ thiết kế (đi trễ 12 phút = −9.333đ)", () => {
+    const a = computeAttendance(eveningShift({ checkIn: vn("2026-11-16 17:12") }));
+    const p = computePayslip({ payType: "per_shift", shiftRate: 280_000, standardShiftHours: 6 }, [line({ attendance: a })]);
+    expect(p.scheduledBasePay).toBe(280_000);
+    expect(p.lateDeduction).toBe(9_333);
+    expect(p.basePay).toBe(270_667);
+    expect(p.lateMinutes).toBe(12);
+  });
+  it("ca full 11h với lương ca 6h chuẩn → trả theo giờ (≈ 513.333đ)", () => {
+    const a = computeAttendance({ shiftStart: vn("2026-11-16 10:00"), shiftEnd: vn("2026-11-16 22:00"), unpaidBreakMinutes: 60, checkIn: vn("2026-11-16 10:00"), checkOut: vn("2026-11-16 22:00") });
+    const p = computePayslip({ payType: "per_shift", shiftRate: 280_000, standardShiftHours: 6 }, [line({ attendance: a })]);
+    expect(p.basePay).toBe(513_333);
+  });
+  it("lương tháng 12tr: trừ 1 ngày nghỉ không lương, tăng ca theo giá giờ (12tr/26/8)", () => {
+    const a = computeAttendance(eveningShift({ checkOut: vn("2026-11-16 23:45"), overtimeApproved: true }));
+    const p = computePayslip({ payType: "monthly", monthlySalary: 12_000_000, unpaidLeaveDays: 1 }, [line({ attendance: a })]);
+    // 12.000.000 − 461.538 = 11.538.462
+    expect(p.basePay).toBe(11_538_462);
+    // 45p × 57.692,3đ/h × 1.5 = 64.904
+    expect(p.overtimePay).toBe(64_904);
+  });
+});

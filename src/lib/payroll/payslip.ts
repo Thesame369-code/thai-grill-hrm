@@ -9,7 +9,7 @@
  */
 import type { AttendanceResult } from "./attendance";
 
-export type PayType = "hourly" | "per_shift";
+export type PayType = "hourly" | "per_shift" | "monthly";
 export type DayType = "normal" | "weekend" | "holiday";
 
 export interface PayRules {
@@ -39,7 +39,17 @@ export interface EmployeePay {
   hourlyRate?: number;
   /** Giá ca mặc định với per_shift (ca có thể ghi đè qua `shiftRate`). */
   shiftRate?: number;
+  /** Số giờ chuẩn của 1 ca (per_shift): giá giờ = giá ca ÷ số giờ này. Mặc định = độ dài ca. */
+  standardShiftHours?: number;
+  /** Lương tháng (monthly). */
+  monthlySalary?: number;
+  /** Số ngày nghỉ không lương trong kỳ (monthly) — trừ theo ngày công chuẩn. */
+  unpaidLeaveDays?: number;
 }
+
+/** Lương tháng: 26 ngày công, 8 giờ/ngày để quy ra giá giờ (tăng ca, giờ đêm, đi trễ). */
+export const MONTHLY_WORK_DAYS = 26;
+export const MONTHLY_HOURS_PER_DAY = 8;
 
 export interface ShiftLine {
   date: string; // YYYY-MM-DD, chỉ để hiển thị
@@ -68,6 +78,10 @@ export interface PayslipLine {
   overtimeMinutes: number;
   nightMinutes: number;
   hourlyRate: number;
+  /** Tiền nếu làm đủ giờ ca (để hiển thị "24 ca × 280.000đ"). 0 nếu vắng hoặc lương tháng. */
+  scheduledPay: number;
+  /** Phần bị trừ do đi trễ / về sớm (đã nằm trong chênh lệch scheduledPay − regularPay). */
+  lateDeduction: number;
   regularPay: number;
   overtimePay: number;
   nightPay: number;
@@ -82,7 +96,15 @@ export interface Payslip {
   lateCount: number;
   earlyLeaveCount: number;
   absentCount: number;
-  basePay: number; // tổng giờ thường
+  basePay: number; // tổng giờ thường (sau khi trừ trễ) — với lương tháng là lương tháng sau trừ nghỉ không lương
+  /** Lương nếu làm đủ giờ các ca đã chấm (trước khi trừ trễ). */
+  scheduledBasePay: number;
+  /** Tổng trừ do đi trễ / về sớm. */
+  lateDeduction: number;
+  /** Số phút trễ + về sớm. */
+  lateMinutes: number;
+  /** Số ca có chấm công. */
+  workedShifts: number;
   overtimePay: number;
   nightPay: number;
   allowances: number;
@@ -105,11 +127,17 @@ function hourlyRateFor(emp: EmployeePay, line: ShiftLine): number {
     if (emp.hourlyRate == null) throw new Error("Nhân viên lương giờ thiếu hourlyRate");
     return emp.hourlyRate * coef;
   }
-  const shiftRate = line.shiftRate ?? emp.shiftRate;
-  if (shiftRate == null) throw new Error("Nhân viên lương ca thiếu shiftRate");
-  const hours = line.attendance.scheduledMinutes / 60;
-  if (hours <= 0) throw new Error(`Ca ${line.shiftName} ngày ${line.date} có thời lượng 0`);
-  return (shiftRate / hours) * coef;
+  if (emp.payType === "monthly") {
+    if (emp.monthlySalary == null) throw new Error("Nhân viên lương tháng thiếu monthlySalary");
+    return (emp.monthlySalary / MONTHLY_WORK_DAYS / MONTHLY_HOURS_PER_DAY) * coef;
+  }
+  const scheduledHours = line.attendance.scheduledMinutes / 60;
+  if (scheduledHours <= 0) throw new Error(`Ca ${line.shiftName} ngày ${line.date} có thời lượng 0`);
+  // Giá riêng của ca mẫu → chia theo độ dài ca đó; giá ca của nhân viên → chia theo giờ chuẩn.
+  if (line.shiftRate != null) return (line.shiftRate / scheduledHours) * coef;
+  if (emp.shiftRate == null) throw new Error("Nhân viên lương ca thiếu shiftRate");
+  const hours = emp.standardShiftHours && emp.standardShiftHours > 0 ? emp.standardShiftHours : scheduledHours;
+  return (emp.shiftRate / hours) * coef;
 }
 
 export function computePayslip(
@@ -135,7 +163,13 @@ export function computePayslip(
 
     const rate = hourlyRateFor(emp, s);
     const perMin = rate / 60;
-    const regularPay = money(perMin * a.regularMinutes * rules.regularMultiplier[s.dayType]);
+    const monthly = emp.payType === "monthly";
+    const attended = a.status === "ok";
+    const fullPay = attended ? money(perMin * a.scheduledMinutes * rules.regularMultiplier[s.dayType]) : 0;
+    const workedPay = money(perMin * a.regularMinutes * rules.regularMultiplier[s.dayType]);
+    const lateDeduction = attended ? Math.max(0, fullPay - workedPay) : 0;
+    // Lương tháng: giờ thường đã nằm trong lương tháng, chỉ trừ trễ & cộng tăng ca/giờ đêm.
+    const regularPay = monthly ? (s.dayType === "holiday" ? money(perMin * a.regularMinutes * (rules.regularMultiplier.holiday - 1)) : 0) : workedPay;
     const overtimePay = money(perMin * a.overtimeMinutes * rules.overtimeMultiplier[s.dayType]);
     const nightPay = money(
       perMin * a.nightRegularMinutes * rules.nightPremium +
@@ -148,6 +182,8 @@ export function computePayslip(
       overtimeMinutes: a.overtimeMinutes,
       nightMinutes: a.nightRegularMinutes + a.nightOvertimeMinutes,
       hourlyRate: money(rate),
+      scheduledPay: monthly ? 0 : fullPay,
+      lateDeduction,
       regularPay,
       overtimePay,
       nightPay,
@@ -166,7 +202,15 @@ export function computePayslip(
         }),
     );
 
-  const basePay = sum(lines.map((l) => l.regularPay));
+  let basePay = sum(lines.map((l) => l.regularPay));
+  let scheduledBasePay = sum(lines.map((l) => l.scheduledPay));
+  let lateDeduction = sum(lines.map((l) => l.lateDeduction));
+  if (emp.payType === "monthly") {
+    const salary = emp.monthlySalary ?? 0;
+    const unpaid = money((salary / MONTHLY_WORK_DAYS) * (emp.unpaidLeaveDays ?? 0));
+    scheduledBasePay = salary - unpaid + basePay;
+    basePay = scheduledBasePay - lateDeduction;
+  }
   const overtimePay = sum(lines.map((l) => l.overtimePay));
   const nightPay = sum(lines.map((l) => l.nightPay));
   const allowances = byKind("allowance");
@@ -184,6 +228,10 @@ export function computePayslip(
     totalRegularMinutes: sum(lines.map((l) => l.regularMinutes)),
     totalOvertimeMinutes: sum(lines.map((l) => l.overtimeMinutes)),
     totalNightMinutes: sum(lines.map((l) => l.nightMinutes)),
+    scheduledBasePay,
+    lateDeduction,
+    lateMinutes: sum(shifts.map((x) => (x.attendance.status === "ok" ? Math.max(0, x.attendance.scheduledMinutes - x.attendance.regularMinutes) : 0))),
+    workedShifts: shifts.filter((x) => x.attendance.status === "ok").length,
     lateCount,
     earlyLeaveCount,
     absentCount,
