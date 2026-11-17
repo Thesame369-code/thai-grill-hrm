@@ -1,0 +1,173 @@
+"use server";
+
+import { admin } from "@/lib/supabase/admin";
+import { actor, ActionError, run, type ActionResult } from "@/lib/server/auth";
+import { audit, getBranch, managersOf, notify, uploadDataUrl } from "@/lib/server/domain";
+import { checkGeofence, formatDistance } from "@/lib/geo";
+import { hhmm, minutesLong, shortName } from "@/lib/format";
+import { todayVN } from "@/lib/schedule";
+
+export async function giveConsent(): Promise<ActionResult> {
+  return run(async () => {
+    const me = await actor();
+    await admin().from("employees").update({ photo_consent_at: new Date().toISOString() }).eq("id", me.id);
+    await audit(me.id, "staff", `${me.fullName} đồng ý dùng ảnh selfie & vị trí khi chấm công`);
+  });
+}
+
+export async function withdrawConsent(): Promise<ActionResult> {
+  return run(async () => {
+    const me = await actor();
+    await admin().from("employees").update({ photo_consent_at: null }).eq("id", me.id);
+    await audit(me.id, "staff", `${me.fullName} rút lại đồng ý ảnh selfie`);
+  }, "Đã rút lại đồng ý. Quản lý sẽ xác nhận thủ công khi bạn chấm công.");
+}
+
+type Pos = { lat: number; lng: number; accuracy: number };
+
+async function loadShift(scheduleId: string, employeeId: string) {
+  const { data: s } = await admin()
+    .from("schedules")
+    .select("id, employee_id, branch_id, work_date, starts_at, ends_at, status, shift_templates(name)")
+    .eq("id", scheduleId)
+    .single();
+  if (!s || s.employee_id !== employeeId) throw new ActionError("Không tìm thấy ca của bạn");
+  if (s.status !== "approved") throw new ActionError("Ca này chưa được quản lý duyệt");
+  return s as any;
+}
+
+function validatePos(p: unknown): Pos {
+  const o = p as Pos;
+  if (!o || !Number.isFinite(o.lat) || !Number.isFinite(o.lng) || !Number.isFinite(o.accuracy)) throw new ActionError("Chưa lấy được vị trí");
+  return o;
+}
+
+/** Chấm công vào ca: kiểm tra lại toàn bộ trên server (vị trí, giờ, ảnh) — không tin dữ liệu client. */
+export async function checkIn(input: { scheduleId: string; pos: Pos; photo?: string; lateReason?: string; device?: string }): Promise<ActionResult<{ at: string; late: number }>> {
+  return run(async () => {
+    const me = await actor();
+    const s = await loadShift(input.scheduleId, me.id);
+    const branch = await getBranch(s.branch_id);
+    const now = Date.now();
+    const start = Date.parse(s.starts_at), end = Date.parse(s.ends_at);
+    if (now < start - 60 * 60000) throw new ActionError(`Chỉ chấm vào được từ ${hhmm(new Date(start - 3600000))} (trước ca 60 phút)`);
+    if (now > end) throw new ActionError("Ca đã kết thúc. Vui lòng gửi yêu cầu chấm công bù.");
+    const pos = validatePos(input.pos);
+    const geo = checkGeofence({ lat: branch.lat, lng: branch.lng, radiusM: branch.radius_m, maxAccuracyM: branch.max_gps_accuracy_m }, pos);
+    if (!geo.ok) {
+      if (geo.reason === "outside") throw new ActionError(`Bạn đang ngoài khu vực quán (cách ${formatDistance(geo.distance)})`);
+      if (geo.reason === "inaccurate") throw new ActionError(`GPS chưa chính xác (±${geo.accuracy} m). Bật Wi‑Fi và vị trí chính xác rồi thử lại.`);
+      throw new ActionError("Quán chưa cài đặt vị trí chấm công. Báo chủ quán.");
+    }
+    const needPhoto = branch.require_selfie && !!me.photoConsentAt;
+    if (needPhoto && !input.photo) throw new ActionError("Cần chụp ảnh selfie để chấm công");
+    const late = Math.max(0, Math.round((now - start) / 60000));
+    if (late > branch.late_grace_minutes && (input.lateReason ?? "").trim().length < 3) throw new ActionError("Vui lòng chọn hoặc nhập lý do đi trễ");
+
+    const db = admin();
+    const { data: existing } = await db.from("attendance").select("id, check_in").eq("schedule_id", s.id).maybeSingle();
+    if (existing?.check_in) throw new ActionError(`Bạn đã chấm vào lúc ${hhmm(existing.check_in)}`);
+
+    let photoPath: string | null = null;
+    if (input.photo) photoPath = await uploadDataUrl("selfies", `${me.id}/${s.work_date}-${s.id}-in-${now}.jpg`, input.photo);
+    const at = new Date(now).toISOString();
+    const row = {
+      employee_id: me.id, branch_id: s.branch_id, schedule_id: s.id, check_in: at, method: "gps_selfie",
+      check_in_photo: photoPath, check_in_lat: pos.lat, check_in_lng: pos.lng, check_in_distance_m: geo.distance,
+      check_in_accuracy_m: Math.round(pos.accuracy), late_minutes: late, late_reason: late > branch.late_grace_minutes ? input.lateReason?.trim() : null,
+      device: input.device?.slice(0, 80) ?? null, status: "pending",
+    };
+    if (existing) await db.from("attendance").update(row).eq("id", existing.id);
+    else {
+      const { error } = await db.from("attendance").insert(row);
+      if (error) throw new ActionError(error.code === "23505" ? "Bạn đã chấm vào ca này rồi" : "Không lưu được chấm công, thử lại");
+    }
+    if (late > branch.late_grace_minutes) {
+      await notify(await managersOf(s.branch_id), { kind: "attendance", title: `${shortName(me.fullName)} vào ca trễ ${late} phút`, body: `${s.shift_templates?.name} · lý do: ${input.lateReason}`, link: "/quan-ly" });
+    }
+    return { at, late };
+  });
+}
+
+/** Chấm công ra. Ở lại quá giờ ≥ ngưỡng → có thể gửi yêu cầu tăng ca (chờ duyệt). */
+export async function checkOut(input: { scheduleId: string; pos: Pos; photo?: string; requestOt?: boolean; otReason?: string; device?: string }): Promise<ActionResult<{ at: string; otMinutes: number }>> {
+  return run(async () => {
+    const me = await actor();
+    const s = await loadShift(input.scheduleId, me.id);
+    const branch = await getBranch(s.branch_id);
+    const db = admin();
+    const { data: a } = await db.from("attendance").select("id, check_in, check_out").eq("schedule_id", s.id).maybeSingle();
+    if (!a?.check_in) throw new ActionError("Bạn chưa chấm vào ca này");
+    if (a.check_out) throw new ActionError(`Bạn đã chấm ra lúc ${hhmm(a.check_out)}`);
+    const now = Date.now();
+    const end = Date.parse(s.ends_at);
+    if (now > end + 6 * 3600000) throw new ActionError("Đã quá 6 giờ sau ca. Vui lòng gửi chấm công bù.");
+    const pos = validatePos(input.pos);
+    const geo = checkGeofence({ lat: branch.lat, lng: branch.lng, radiusM: branch.radius_m, maxAccuracyM: branch.max_gps_accuracy_m }, pos);
+    if (!geo.ok) {
+      if (geo.reason === "outside") throw new ActionError(`Bạn đang ngoài khu vực quán (cách ${formatDistance(geo.distance)})`);
+      if (geo.reason === "inaccurate") throw new ActionError(`GPS chưa chính xác (±${geo.accuracy} m). Bật Wi‑Fi và vị trí chính xác rồi thử lại.`);
+      throw new ActionError("Quán chưa cài đặt vị trí chấm công.");
+    }
+    const needPhoto = branch.require_selfie && !!me.photoConsentAt;
+    if (needPhoto && !input.photo) throw new ActionError("Cần chụp ảnh selfie để chấm công");
+    const stay = Math.max(0, Math.floor((now - end) / 60000));
+    const otMinutes = stay >= branch.ot_min_minutes ? Math.floor(stay / branch.ot_rounding_minutes) * branch.ot_rounding_minutes : 0;
+    const wantOt = !!input.requestOt && otMinutes > 0;
+    if (wantOt && (input.otReason ?? "").trim().length < 3) throw new ActionError("Nhập lý do tăng ca");
+    let photoPath: string | null = null;
+    if (input.photo) photoPath = await uploadDataUrl("selfies", `${me.id}/${s.work_date}-${s.id}-out-${now}.jpg`, input.photo);
+    const at = new Date(now).toISOString();
+    await db.from("attendance").update({
+      check_out: at, check_out_photo: photoPath, check_out_lat: pos.lat, check_out_lng: pos.lng, check_out_distance_m: geo.distance,
+      check_out_accuracy_m: Math.round(pos.accuracy),
+      ...(wantOt ? { ot_status: "pending", ot_requested_minutes: otMinutes, ot_reason: input.otReason!.trim() } : {}),
+    }).eq("id", a.id);
+    if (wantOt) {
+      await notify(await managersOf(s.branch_id), { kind: "attendance", title: `${shortName(me.fullName)} xin duyệt tăng ca ${minutesLong(otMinutes)}`, body: input.otReason, link: "/quan-ly/duyet-cong" });
+    }
+    return { at, otMinutes: wantOt ? otMinutes : 0 };
+  });
+}
+
+/** Gửi chấm công bù (quên chấm ra / chấm vào ngoài khu vực). */
+export async function requestMissedPunch(_: unknown, fd: FormData): Promise<ActionResult<{ redirect: string }>> {
+  return run(async () => {
+    const me = await actor();
+    const scheduleId = String(fd.get("scheduleId") ?? "");
+    const kind = fd.get("kind") === "check_in" ? "check_in" : "check_out";
+    const hh = Number(fd.get("hh")), mm = Number(fd.get("mm"));
+    const reason = String(fd.get("reason") ?? "").trim();
+    if (!Number.isInteger(hh) || hh < 0 || hh > 23 || !Number.isInteger(mm) || mm < 0 || mm > 59) throw new ActionError("Giờ không hợp lệ");
+    if (reason.length < 10) throw new ActionError("Lý do tối thiểu 10 ký tự");
+    const db = admin();
+    const { data: s } = await db.from("schedules").select("id, employee_id, branch_id, work_date, starts_at, ends_at, shift_templates(name)").eq("id", scheduleId).single();
+    if (!s || s.employee_id !== me.id) throw new ActionError("Không tìm thấy ca");
+    // Giờ ra sau nửa đêm (vd 00:20) thuộc ngày hôm sau nếu ca kết thúc qua đêm hoặc giờ nhỏ hơn giờ bắt đầu ca
+    let at = Date.parse(`${s.work_date}T${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:00+07:00`);
+    if (kind === "check_out" && at < Date.parse(s.starts_at)) at += 86400000;
+    if (at > Date.now()) throw new ActionError("Không chọn giờ trong tương lai");
+    let { data: a } = await db.from("attendance").select("id, check_in, check_out").eq("schedule_id", s.id).maybeSingle();
+    if (kind === "check_out") {
+      if (!a?.check_in) throw new ActionError("Ca này chưa có giờ vào");
+      if (a.check_out) throw new ActionError("Ca này đã có giờ ra");
+      if (at <= Date.parse(a.check_in)) throw new ActionError("Giờ ra phải sau giờ vào " + hhmm(a.check_in));
+    } else {
+      if (a?.check_in) throw new ActionError("Ca này đã có giờ vào");
+      if (!a) {
+        const ins = await db.from("attendance").insert({ employee_id: me.id, branch_id: s.branch_id, schedule_id: s.id, method: "manual", status: "pending" }).select("id, check_in, check_out").single();
+        a = ins.data;
+      }
+    }
+    const { data: dup } = await db.from("missed_punches").select("id").eq("attendance_id", a!.id).eq("status", "pending").maybeSingle();
+    if (dup) throw new ActionError("Ca này đã có yêu cầu chấm công bù đang chờ duyệt");
+    const iso = new Date(at).toISOString();
+    await db.from("missed_punches").insert({ attendance_id: a!.id, employee_id: me.id, kind, requested_at: iso, requested_check_out: kind === "check_out" ? iso : null, reason });
+    await notify(await managersOf(s.branch_id), { kind: "attendance", title: `${shortName(me.fullName)} gửi chấm công bù`, body: `${(s as any).shift_templates?.name} ${s.work_date.slice(8, 10)}/${s.work_date.slice(5, 7)} · ${kind === "check_out" ? "giờ ra" : "giờ vào"} ${hhmm(iso)}`, link: "/quan-ly/duyet-cong?tab=bu" });
+    return { redirect: `/cham-cong/bu/da-gui?ca=${s.id}` };
+  });
+}
+
+export async function todayIs() {
+  return todayVN();
+}

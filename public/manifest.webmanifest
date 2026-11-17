@@ -1,0 +1,16 @@
+{
+  "name": "Ghiền Thái · Nhân sự",
+  "short_name": "Ghiền Thái",
+  "description": "Xếp ca, chấm công, phiếu lương",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#fafafa",
+  "theme_color": "#facc15",
+  "lang": "vi",
+  "icons": [
+    { "src": "/brand/app-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/app-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/app-icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

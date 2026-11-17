@@ -1,0 +1,223 @@
+import { describe, expect, it } from "vitest";
+import { computeAttendance, nightOverlapMinutes, type ShiftInput } from "./attendance";
+import { computePayslip, type ShiftLine } from "./payslip";
+
+/** Giờ Việt Nam → Date. vn("2026-11-16 17:00") */
+const vn = (s: string) => new Date(s.replace(" ", "T") + ":00+07:00");
+
+const eveningShift = (over: Partial<ShiftInput> = {}): ShiftInput => ({
+  shiftStart: vn("2026-11-16 17:00"),
+  shiftEnd: vn("2026-11-16 23:00"),
+  checkIn: vn("2026-11-16 17:00"),
+  checkOut: vn("2026-11-16 23:00"),
+  ...over,
+});
+
+describe("computeAttendance", () => {
+  it("đúng giờ: đủ 360 phút, 60 phút đêm (22h–23h)", () => {
+    const r = computeAttendance(eveningShift());
+    expect(r.status).toBe("ok");
+    expect(r.regularMinutes).toBe(360);
+    expect(r.nightRegularMinutes).toBe(60);
+    expect(r.isLate).toBe(false);
+  });
+
+  it("đến sớm không được cộng công", () => {
+    const r = computeAttendance(eveningShift({ checkIn: vn("2026-11-16 16:30") }));
+    expect(r.regularMinutes).toBe(360);
+  });
+
+  it("trễ 4 phút: trong ân hạn, không trừ công", () => {
+    const r = computeAttendance(eveningShift({ checkIn: vn("2026-11-16 17:04") }));
+    expect(r.lateMinutes).toBe(4);
+    expect(r.isLate).toBe(false);
+    expect(r.regularMinutes).toBe(360);
+  });
+
+  it("trễ 20 phút: bị tính trễ, trừ 20 phút công", () => {
+    const r = computeAttendance(eveningShift({ checkIn: vn("2026-11-16 17:20") }));
+    expect(r.isLate).toBe(true);
+    expect(r.regularMinutes).toBe(340);
+  });
+
+  it("về sớm 30 phút: trừ công", () => {
+    const r = computeAttendance(eveningShift({ checkOut: vn("2026-11-16 22:30") }));
+    expect(r.isEarlyLeave).toBe(true);
+    expect(r.regularMinutes).toBe(330);
+    expect(r.nightRegularMinutes).toBe(30);
+  });
+
+  it("ở lại 50 phút nhưng chưa duyệt tăng ca: không tính OT", () => {
+    const r = computeAttendance(eveningShift({ checkOut: vn("2026-11-16 23:50") }));
+    expect(r.overtimeMinutes).toBe(0);
+    expect(r.nightOvertimeMinutes).toBe(0);
+  });
+
+  it("tăng ca đã duyệt 50 phút → làm tròn xuống 45 phút, toàn bộ là giờ đêm", () => {
+    const r = computeAttendance(
+      eveningShift({ checkOut: vn("2026-11-16 23:50"), overtimeApproved: true }),
+    );
+    expect(r.overtimeMinutes).toBe(45);
+    expect(r.nightOvertimeMinutes).toBe(45);
+  });
+
+  it("tăng ca dưới ngưỡng 30 phút: không tính", () => {
+    const r = computeAttendance(
+      eveningShift({ checkOut: vn("2026-11-16 23:25"), overtimeApproved: true }),
+    );
+    expect(r.overtimeMinutes).toBe(0);
+  });
+
+  it("ca qua nửa đêm 18:00 → 02:00", () => {
+    const r = computeAttendance({
+      shiftStart: vn("2026-11-16 18:00"),
+      shiftEnd: vn("2026-11-17 02:00"),
+      checkIn: vn("2026-11-16 18:00"),
+      checkOut: vn("2026-11-17 02:00"),
+    });
+    expect(r.regularMinutes).toBe(480);
+    expect(r.nightRegularMinutes).toBe(240);
+  });
+
+  it("nghỉ giữa ca không lương 30 phút", () => {
+    const r = computeAttendance({
+      shiftStart: vn("2026-11-16 10:00"),
+      shiftEnd: vn("2026-11-16 22:00"),
+      unpaidBreakMinutes: 30,
+      checkIn: vn("2026-11-16 10:00"),
+      checkOut: vn("2026-11-16 22:00"),
+    });
+    expect(r.scheduledMinutes).toBe(690);
+    expect(r.regularMinutes).toBe(690);
+  });
+
+  it("vắng mặt", () => {
+    const r = computeAttendance(eveningShift({ checkIn: null, checkOut: null }));
+    expect(r.status).toBe("absent");
+    expect(r.regularMinutes).toBe(0);
+  });
+
+  it("quên chấm ra: không đoán giờ, chờ chấm bù", () => {
+    const r = computeAttendance(eveningShift({ checkOut: null }));
+    expect(r.status).toBe("missing_checkout");
+    expect(r.regularMinutes).toBe(0);
+  });
+
+  it("checkOut trước checkIn → lỗi", () => {
+    expect(() =>
+      computeAttendance(eveningShift({ checkOut: vn("2026-11-16 16:00") })),
+    ).toThrow();
+  });
+});
+
+describe("nightOverlapMinutes", () => {
+  it("ca sáng không có giờ đêm", () => {
+    expect(nightOverlapMinutes(vn("2026-11-16 08:00").getTime(), vn("2026-11-16 16:00").getTime())).toBe(0);
+  });
+  it("05:00 → 07:00 có 60 phút đêm", () => {
+    expect(nightOverlapMinutes(vn("2026-11-16 05:00").getTime(), vn("2026-11-16 07:00").getTime())).toBe(60);
+  });
+});
+
+const line = (over: Partial<ShiftLine> & Pick<ShiftLine, "attendance">): ShiftLine => ({
+  date: "2026-11-16",
+  shiftName: "Ca tối",
+  dayType: "normal",
+  ...over,
+});
+
+describe("computePayslip", () => {
+  it("lương giờ 30.000đ: ca 6h đúng giờ, 1h đêm", () => {
+    const a = computeAttendance(eveningShift());
+    const p = computePayslip({ payType: "hourly", hourlyRate: 30_000 }, [line({ attendance: a })]);
+    expect(p.basePay).toBe(180_000);
+    expect(p.nightPay).toBe(9_000); // 60 phút × 30% × 30.000
+    expect(p.net).toBe(189_000);
+    expect(p.blockers).toEqual([]);
+  });
+
+  it("lương giờ + tăng ca đêm 45 phút", () => {
+    const a = computeAttendance(
+      eveningShift({ checkOut: vn("2026-11-16 23:50"), overtimeApproved: true }),
+    );
+    const p = computePayslip({ payType: "hourly", hourlyRate: 30_000 }, [line({ attendance: a })]);
+    expect(p.overtimePay).toBe(33_750); // 0.75h × 30.000 × 1.5
+    expect(p.nightPay).toBe(9_000 + 11_250); // 1h×30% + 0.75h×(30%+20%)
+  });
+
+  it("lương ca 200.000đ, đi trễ 30 phút → trừ theo tỷ lệ", () => {
+    const a = computeAttendance(eveningShift({ checkIn: vn("2026-11-16 17:30") }));
+    const p = computePayslip({ payType: "per_shift", shiftRate: 200_000 }, [
+      line({ attendance: a }),
+    ]);
+    expect(p.lateCount).toBe(1);
+    // 330/360 × 200.000
+    expect(p.basePay).toBe(183_333);
+  });
+
+  it("làm ngày lễ: giờ thường ×3", () => {
+    const a = computeAttendance({
+      shiftStart: vn("2026-09-02 10:00"),
+      shiftEnd: vn("2026-09-02 14:00"),
+      checkIn: vn("2026-09-02 10:00"),
+      checkOut: vn("2026-09-02 14:00"),
+    });
+    const p = computePayslip({ payType: "hourly", hourlyRate: 25_000 }, [
+      line({ attendance: a, dayType: "holiday" }),
+    ]);
+    expect(p.basePay).toBe(300_000);
+  });
+
+  it("phụ cấp, thưởng, phạt, làm tròn nghìn", () => {
+    const a = computeAttendance(eveningShift());
+    const p = computePayslip(
+      { payType: "hourly", hourlyRate: 30_500 },
+      [line({ attendance: a })],
+      [
+        { kind: "allowance", label: "Gửi xe", amount: 50_000 },
+        { kind: "bonus", label: "Thưởng doanh số", amount: 100_000 },
+        { kind: "penalty", label: "Làm vỡ ly", amount: 20_000 },
+      ],
+      {
+        regularMultiplier: { normal: 1, weekend: 1, holiday: 3 },
+        overtimeMultiplier: { normal: 1.5, weekend: 2, holiday: 3 },
+        nightPremium: 0.3,
+        nightOvertimeExtra: 0.2,
+        netRoundingDown: 1000,
+      },
+    );
+    // 183.000 + 9.150 + 50.000 + 100.000 − 20.000 = 322.150 → 322.000
+    expect(p.gross).toBe(342_150);
+    expect(p.net).toBe(322_000);
+  });
+
+  it("ca quên chấm ra chặn chốt lương", () => {
+    const a = computeAttendance(eveningShift({ checkOut: null }));
+    const p = computePayslip({ payType: "hourly", hourlyRate: 30_000 }, [line({ attendance: a })]);
+    expect(p.blockers).toHaveLength(1);
+  });
+});
+
+describe("computePayslip — giờ chuẩn ca, lương tháng, khấu trừ trễ", () => {
+  it("lương ca 280.000đ / 6h chuẩn: đúng ví dụ thiết kế (đi trễ 12 phút = −9.333đ)", () => {
+    const a = computeAttendance(eveningShift({ checkIn: vn("2026-11-16 17:12") }));
+    const p = computePayslip({ payType: "per_shift", shiftRate: 280_000, standardShiftHours: 6 }, [line({ attendance: a })]);
+    expect(p.scheduledBasePay).toBe(280_000);
+    expect(p.lateDeduction).toBe(9_333);
+    expect(p.basePay).toBe(270_667);
+    expect(p.lateMinutes).toBe(12);
+  });
+  it("ca full 11h với lương ca 6h chuẩn → trả theo giờ (≈ 513.333đ)", () => {
+    const a = computeAttendance({ shiftStart: vn("2026-11-16 10:00"), shiftEnd: vn("2026-11-16 22:00"), unpaidBreakMinutes: 60, checkIn: vn("2026-11-16 10:00"), checkOut: vn("2026-11-16 22:00") });
+    const p = computePayslip({ payType: "per_shift", shiftRate: 280_000, standardShiftHours: 6 }, [line({ attendance: a })]);
+    expect(p.basePay).toBe(513_333);
+  });
+  it("lương tháng 12tr: trừ 1 ngày nghỉ không lương, tăng ca theo giá giờ (12tr/26/8)", () => {
+    const a = computeAttendance(eveningShift({ checkOut: vn("2026-11-16 23:45"), overtimeApproved: true }));
+    const p = computePayslip({ payType: "monthly", monthlySalary: 12_000_000, unpaidLeaveDays: 1 }, [line({ attendance: a })]);
+    // 12.000.000 − 461.538 = 11.538.462
+    expect(p.basePay).toBe(11_538_462);
+    // 45p × 57.692,3đ/h × 1.5 = 64.904
+    expect(p.overtimePay).toBe(64_904);
+  });
+});
