@@ -78,7 +78,11 @@ export function RoundIconLink({ href, icon, label, dot }: { href: string; icon: 
 /** Khung trang: chừa chỗ cho bottom bar hoặc footer cố định. */
 export function Page({ children, nav, footer, className }: { children: ReactNode; nav?: { role: Role }; footer?: ReactNode; className?: string }) {
   return (
-    <main className={cx("min-h-dvh pb-8", nav && "pb-[120px]", footer && "pb-[200px]", className)}>
+    // Có thanh menu dưới: nút cố định (StickyFooter) nằm NGAY TRÊN thanh menu, không bị che.
+    <main
+      className={cx("min-h-dvh pb-8", nav && "pb-[120px]", footer && "pb-[200px]", className)}
+      style={nav ? ({ "--nav-h": "calc(76px + env(safe-area-inset-bottom))", "--footer-pb": "12px" } as React.CSSProperties) : undefined}
+    >
       {children}
       {footer && <StickyFooter>{footer}</StickyFooter>}
       {nav && <BottomBar role={nav.role} />}
@@ -88,7 +92,11 @@ export function Page({ children, nav, footer, className }: { children: ReactNode
 
 export function StickyFooter({ children }: { children: ReactNode }) {
   return (
-    <div className="fixed bottom-0 left-1/2 z-30 w-full max-w-[480px] -translate-x-1/2 rounded-t-[28px] bg-surface px-4 pt-4 pb-safe shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
+    <div
+      data-sticky-footer
+      className="fixed left-1/2 z-30 w-full max-w-[480px] -translate-x-1/2 rounded-t-[28px] bg-surface px-4 pt-4 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]"
+      style={{ bottom: "var(--nav-h, 0px)", paddingBottom: "var(--footer-pb, max(env(safe-area-inset-bottom), 16px))" }}
+    >
       <div className="flex flex-col gap-2">{children}</div>
     </div>
   );

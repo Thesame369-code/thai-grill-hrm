@@ -12,7 +12,7 @@ export default async function LocationSettings() {
   const me = await requireMe(["owner"]);
   const b = await getBranch(me.branchId);
   return (
-    <Page nav={{ role: me.role }}>
+    <Page>
       <BrandBand variant="soft" height={150}>
         <TopBar back="/quan-ly" title="Cài đặt" sub={(b as any).name} />
         <div className="mt-3"><SettingsTabs active="vi-tri" /></div>
