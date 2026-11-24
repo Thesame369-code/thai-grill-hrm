@@ -17,7 +17,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
   const { q = "", tt = "active", vt = "all" } = await searchParams;
   const db = admin();
   const [{ data: emps }, { data: positions }] = await Promise.all([
-    db.from("employees").select("id, code, full_name, phone, role, status, pay_type, shift_rate, hourly_rate, monthly_salary, hired_on, position_id, positions(name), employee_branches!inner(branch_id)").eq("employee_branches.branch_id", me.branchId).neq("role", me.role === "owner" ? "__none__" : "owner").order("code"),
+    db.from("employees").select("*, positions(name), employee_branches!inner(branch_id)").eq("employee_branches.branch_id", me.branchId).neq("role", me.role === "owner" ? "__none__" : "owner").order("code"),
     db.from("positions").select("id, name").order("name"),
   ]);
   const all = (emps ?? []) as any[];
@@ -63,7 +63,7 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
                     <span className="t-title-sm flex items-center gap-1.5">{e.full_name}{e.role !== "staff" && <Pill tone="dark" dot>{e.role === "owner" ? "Chủ quán" : "Quản lý"}</Pill>}</span>
                     <span className="t-caption block truncate text-ink-2">{e.code} · {formatPhone(e.phone)}</span>
                   </span>
-                  {probation(e) && e.status === "active" ? <Pill tone="warning" dot>Thử việc</Pill> : <span className="t-title-xs rounded-full bg-yellow-soft px-2.5 py-1 text-yellow-ink">{pay(e)}</span>}
+                  {e.locked_at && e.status === "active" ? <Pill tone="negative" icon="lock">Đang khoá</Pill> : probation(e) && e.status === "active" ? <Pill tone="warning" dot>Thử việc</Pill> : <span className="t-title-xs rounded-full bg-yellow-soft px-2.5 py-1 text-yellow-ink">{pay(e)}</span>}
                 </Link>
               ))}
             </div>

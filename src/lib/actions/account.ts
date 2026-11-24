@@ -18,11 +18,12 @@ export async function login(_: unknown, fd: FormData): Promise<ActionResult<{ re
     if (password.length < 6) throw new ActionError("Mật khẩu tối thiểu 6 ký tự");
     const sb = await authClient();
     const { data, error } = await sb.auth.signInWithPassword({ email: phoneToEmail(phone), password });
+    if (error?.code === "user_banned" || /banned/i.test(error?.message ?? "")) throw new ActionError("Tài khoản đang bị khoá. Liên hệ quản lý quán.");
     if (error || !data.user) throw new ActionError("Sai số điện thoại hoặc mật khẩu");
-    const { data: emp } = await admin().from("employees").select("role, status, must_change_password").eq("user_id", data.user.id).maybeSingle();
-    if (!emp || emp.status !== "active") {
+    const { data: emp } = await admin().from("employees").select("*").eq("user_id", data.user.id).maybeSingle();
+    if (!emp || emp.status !== "active" || emp.locked_at) {
       await sb.auth.signOut();
-      throw new ActionError("Tài khoản đã bị khoá. Liên hệ quản lý quán.");
+      throw new ActionError(emp?.locked_at ? `Tài khoản đang bị khoá${emp.locked_reason ? `: ${emp.locked_reason}` : ""}. Liên hệ quản lý quán.` : "Tài khoản đã ngừng hoạt động. Liên hệ quản lý quán.");
     }
     if (emp.must_change_password) return { redirect: "/quen-mat-khau?b=moi" };
     return { redirect: emp.role === "staff" ? "/hom-nay" : "/quan-ly" };

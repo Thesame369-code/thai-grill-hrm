@@ -30,7 +30,7 @@ export interface Me {
 }
 
 export const EMPLOYEE_COLUMNS =
-  "id, user_id, code, full_name, phone, role, position_id, pay_type, hourly_rate, shift_rate, standard_shift_hours, monthly_salary, annual_leave_days, photo_consent_at, hired_on, bank_name, bank_account, must_change_password, status, positions(name), employee_branches(branch_id)";
+  "*, positions(name), employee_branches(branch_id)";
 
 export function toMe(r: any): Me {
   return {
@@ -64,7 +64,7 @@ export const getMe = cache(async (): Promise<Me | null> => {
   const uid = data?.claims?.sub;
   if (!uid) return null;
   const { data: row } = await admin().from("employees").select(EMPLOYEE_COLUMNS).eq("user_id", uid).maybeSingle();
-  if (!row || row.status !== "active") return null;
+  if (!row || row.status !== "active" || (row as any).locked_at) return null; // nghỉ việc hoặc đang bị khoá
   return toMe(row);
 });
 
