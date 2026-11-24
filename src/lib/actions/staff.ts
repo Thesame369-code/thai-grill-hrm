@@ -164,3 +164,60 @@ export async function notifyStaff(employeeId: string, title: string, body?: stri
     await notify(employeeId, { kind: "task", title, body, link: "/viec-ca" });
   }, "Đã gửi nhắc nhở");
 }
+
+const NEED_SQL = "Database chưa được cập nhật: chạy file supabase/production/3-khoa-nhan-vien.sql trong Supabase SQL Editor rồi thử lại";
+
+/** Khoá tạm: chặn đăng nhập ngay (mọi lượt mở trang đều kiểm tra), giữ nguyên hồ sơ, lịch, lương. */
+export async function lockEmployee(_: unknown, fd: FormData): Promise<ActionResult> {
+  return run(async () => {
+    const me = await actor([...MANAGE]);
+    const id = String(fd.get("id"));
+    const preset = String(fd.get("preset") ?? ""), more = String(fd.get("more") ?? "").trim();
+    const reason = [preset && preset !== "Khác" ? preset : "", more].filter(Boolean).join(" · ").slice(0, 120);
+    const t = await target(id, me);
+    if (t.id === me.id) throw new ActionError("Không thể tự khoá tài khoản của mình");
+    if (t.role === "owner") throw new ActionError("Không thể khoá tài khoản chủ quán");
+    const { error } = await admin().from("employees").update({ locked_at: new Date().toISOString(), locked_reason: reason || null, locked_by: me.id }).eq("id", id);
+    if (error) throw new ActionError(error.code === "42703" || error.code === "PGRST204" ? NEED_SQL : "Không khoá được tài khoản");
+    await audit(me.id, "staff", `Khoá tài khoản ${t.full_name}`, reason || undefined);
+  }, "Đã khoá tài khoản");
+}
+
+export async function unlockEmployee(id: string): Promise<ActionResult> {
+  return run(async () => {
+    const me = await actor([...MANAGE]);
+    const t = await target(id, me);
+    const { error } = await admin().from("employees").update({ locked_at: null, locked_reason: null, locked_by: null }).eq("id", id);
+    if (error) throw new ActionError(error.code === "42703" || error.code === "PGRST204" ? NEED_SQL : "Không mở khoá được");
+    await audit(me.id, "staff", `Mở khoá tài khoản ${t.full_name}`);
+  }, "Đã mở khoá tài khoản");
+}
+
+/**
+ * Xoá hẳn — chỉ cho tài khoản tạo nhầm / chưa có dữ liệu công & lương.
+ * Người đã đi làm phải dùng "Cho nghỉ việc" để giữ lịch sử chấm công, phiếu lương (luật yêu cầu lưu).
+ */
+export async function deleteEmployee(id: string): Promise<ActionResult<{ redirect: string }>> {
+  return run(async () => {
+    const me = await actor([...MANAGE]);
+    const t = await target(id, me);
+    if (t.id === me.id) throw new ActionError("Không thể tự xoá tài khoản của mình");
+    if (t.role === "owner") throw new ActionError("Không thể xoá tài khoản chủ quán");
+    const db = admin();
+    const head = { count: "exact" as const, head: true };
+    const [att, slips, logs] = await Promise.all([
+      db.from("attendance").select("id", head).eq("employee_id", id).not("check_in", "is", null),
+      db.from("payslips").select("id", head).eq("employee_id", id),
+      db.from("task_logs").select("id", head).eq("employee_id", id),
+    ]);
+    if ((att.count ?? 0) + (slips.count ?? 0) + (logs.count ?? 0) > 0)
+      throw new ActionError(`${t.full_name} đã có dữ liệu chấm công / lương nên không xoá hẳn được. Dùng "Cho nghỉ việc" để khoá và giữ lịch sử.`);
+    // Lịch chưa làm: huỷ và xoá (không có công nên không ảnh hưởng lương)
+    await db.from("schedules").delete().eq("employee_id", id);
+    const { error } = await db.from("employees").delete().eq("id", id);
+    if (error) throw new ActionError(error.code === "23503" ? `${t.full_name} còn dữ liệu liên quan (đơn từ, việc ca…). Dùng "Cho nghỉ việc" thay vì xoá.` : "Không xoá được nhân viên");
+    if (t.user_id) await db.auth.admin.deleteUser(t.user_id);
+    await audit(me.id, "staff", `Xoá tài khoản ${t.full_name}`, "Tài khoản tạo nhầm / chưa có dữ liệu");
+    return { redirect: `/nhan-vien?toast=${encodeURIComponent(`Đã xoá ${t.full_name}`)}` };
+  });
+}

@@ -5,14 +5,14 @@ import { ActionButton } from "@/components/client";
 import { Icon } from "@/components/icons";
 import { BrandBand, Page, TopBar } from "@/components/shell";
 import { Avatar, ButtonLink, KV, Pill, SectionTitle } from "@/components/ui";
-import { reactivateEmployee } from "@/lib/actions/staff";
+import { reactivateEmployee, unlockEmployee } from "@/lib/actions/staff";
 import { ddmmyyyy, minutesLabel, PAY_TYPE_LABEL, ROLE_LABEL, vnd } from "@/lib/format";
 import { formatPhone } from "@/lib/phone";
 import { todayVN } from "@/lib/schedule";
 import { requireMe } from "@/lib/server/auth";
 import { estimateFor } from "@/lib/server/payslip-data";
 import { admin } from "@/lib/supabase/admin";
-import { ResetPasswordButton, TerminateSheet } from "./staff-actions";
+import { DeleteButton, LockSheet, ResetPasswordButton, TerminateSheet } from "./staff-actions";
 
 export const metadata: Metadata = { title: "Hồ sơ nhân viên" };
 
@@ -24,13 +24,16 @@ export default async function EmployeeDetail({ params }: { params: Promise<{ id:
   const { data: e } = await db.from("employees").select("*, positions(name)").eq("id", id).single();
   if (!e) notFound();
   const canEdit = me.role === "owner" || e.role === "staff";
+  const locked = !!e.locked_at;
+  const manageAccount = canEdit && e.id !== me.id && e.role !== "owner";
+  const { data: locker } = locked && e.locked_by ? await db.from("employees").select("full_name").eq("id", e.locked_by).maybeSingle() : { data: null };
   const [{ count: future }, est] = await Promise.all([
     db.from("schedules").select("id", { count: "exact", head: true }).eq("employee_id", id).eq("status", "approved").gt("work_date", today),
     e.role !== "owner" && e.status === "active" ? estimateFor(id, me.branchId) : Promise.resolve(null),
   ]);
   const pay = e.pay_type === "per_shift" ? `${vnd(e.shift_rate)} / ca (${Number(e.standard_shift_hours)} giờ) = ${vnd(Math.round(e.shift_rate / Number(e.standard_shift_hours)))}/giờ` : e.pay_type === "hourly" ? `${vnd(e.hourly_rate)} / giờ` : `${vnd(e.monthly_salary)} / tháng`;
   return (
-    <Page footer={canEdit && e.id !== me.id ? (e.status === "active" ? <><ButtonLink href={`/nhan-vien/${id}/sua`} variant="primary" full>Sửa hồ sơ</ButtonLink><TerminateSheet id={id} name={e.full_name} futureShifts={future ?? 0} today={today} /></> : <ActionButton action={reactivateEmployee} args={[id]} variant="primary" size="lg" full>Cho đi làm lại</ActionButton>) : undefined}>
+    <Page footer={canEdit && e.id !== me.id ? (e.status !== "active" ? <ActionButton action={reactivateEmployee} args={[id]} variant="primary" size="lg" full>Cho đi làm lại</ActionButton> : locked ? <ActionButton action={unlockEmployee} args={[id]} variant="primary" size="lg" full>Mở khoá tài khoản</ActionButton> : <><ButtonLink href={`/nhan-vien/${id}/sua`} variant="primary" full>Sửa hồ sơ</ButtonLink><TerminateSheet id={id} name={e.full_name} futureShifts={future ?? 0} today={today} /></>) : undefined}>
       <BrandBand variant="soft" height={150}>
         <TopBar back="/nhan-vien" title="Hồ sơ nhân viên" right={canEdit ? <Link href={`/nhan-vien/${id}/sua`} aria-label="Sửa" className="inline-flex size-10 items-center justify-center rounded-full bg-surface shadow-[var(--shadow-low)]"><Icon name="pencil" size={18} /></Link> : undefined} />
         <div className="flex items-center gap-3 rounded-[28px] bg-surface p-4 shadow-[var(--shadow-low)]">
@@ -39,12 +42,18 @@ export default async function EmployeeDetail({ params }: { params: Promise<{ id:
             <p className="t-heading-sm truncate">{e.full_name}</p>
             <div className="mt-1 flex flex-wrap gap-1.5">
               <Pill tone="yellow" dot>{e.positions?.name ?? ROLE_LABEL[e.role]}</Pill>
-              {e.status === "active" ? <Pill tone="positive" dot>Đang làm</Pill> : <Pill tone="negative" dot>Đã nghỉ{e.last_working_day ? ` từ ${ddmmyyyy(e.last_working_day)}` : ""}</Pill>}
+              {e.status !== "active" ? <Pill tone="negative" dot>Đã nghỉ{e.last_working_day ? ` từ ${ddmmyyyy(e.last_working_day)}` : ""}</Pill> : locked ? <Pill tone="negative" icon="lock">Đang khoá</Pill> : <Pill tone="positive" dot>Đang làm</Pill>}
             </div>
           </div>
         </div>
       </BrandBand>
       <div className="mt-4 flex flex-col gap-4 px-4">
+        {locked && (
+          <div className="flex items-start gap-3 rounded-[24px] bg-red-soft p-4">
+            <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-red text-white"><Icon name="lock" size={18} /></span>
+            <div className="min-w-0"><p className="t-title-sm">Tài khoản đang bị khoá</p><p className="t-caption text-ink-2">{e.locked_reason ? `${e.locked_reason} · ` : ""}{locker?.full_name ? `${locker.full_name} khoá ` : "Khoá "}ngày {ddmmyyyy(e.locked_at)}. Không đăng nhập được; lịch ca và lương vẫn giữ.</p></div>
+          </div>
+        )}
         {est && (
           <div className="grid grid-cols-3 gap-2">
             {[[String(est.workedShifts), "ca tháng này"], [minutesLabel(est.totalRegularMinutes), "giờ làm"], [String(est.lateCount), "lần trễ"]].map(([a, b]) => (
@@ -68,7 +77,14 @@ export default async function EmployeeDetail({ params }: { params: Promise<{ id:
             <div className="flex items-center justify-between rounded-[24px] bg-yellow p-4"><span className="t-title-sm">Thực lĩnh tạm tính</span><span className="t-heading tabular">{vnd(est.net)}</span></div>
           </>
         )}
-        {canEdit && e.status === "active" && e.id !== me.id && <ResetPasswordButton id={id} />}
+        {manageAccount && (
+          <div className="flex flex-col gap-2">
+            <SectionTitle>Tài khoản</SectionTitle>
+            {e.status === "active" && !locked && <ResetPasswordButton id={id} />}
+            {e.status === "active" && !locked && <LockSheet id={id} name={e.full_name} />}
+            <DeleteButton id={id} name={e.full_name} />
+          </div>
+        )}
         {future ? <p className="t-caption text-center text-ink-2">{future} ca đã xếp sắp tới</p> : null}
       </div>
     </Page>
