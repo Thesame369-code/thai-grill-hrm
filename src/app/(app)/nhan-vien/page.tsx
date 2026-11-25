@@ -17,7 +17,8 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
   const { q = "", tt = "active", vt = "all" } = await searchParams;
   const db = admin();
   const [{ data: emps }, { data: positions }] = await Promise.all([
-    db.from("employees").select("*, positions(name), employee_branches!inner(branch_id)").eq("employee_branches.branch_id", me.branchId).neq("role", me.role === "owner" ? "__none__" : "owner").order("code"),
+    // Chủ quán thấy cả tài khoản chủ quán; quản lý thì không. (Không so enum với giá trị giả — Postgres báo lỗi.)
+    (me.role === "owner" ? db.from("employees").select("*, positions(name), employee_branches!inner(branch_id)") : db.from("employees").select("*, positions(name), employee_branches!inner(branch_id)").neq("role", "owner")).eq("employee_branches.branch_id", me.branchId).order("code"),
     db.from("positions").select("id, name").order("name"),
   ]);
   const all = (emps ?? []) as any[];
