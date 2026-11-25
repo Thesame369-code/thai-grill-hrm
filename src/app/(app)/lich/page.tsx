@@ -11,6 +11,7 @@ import { isManager, requireMe } from "@/lib/server/auth";
 import { previewCopyWeek } from "@/lib/server/schedule-data";
 import { admin } from "@/lib/supabase/admin";
 import { CopyWeekButton, ShiftCard, type Emp, type Leave, type Sch, type Tpl } from "./schedule-client";
+import { WeekGrid } from "./week-grid";
 
 export const metadata: Metadata = { title: "Lịch ca" };
 
@@ -47,10 +48,15 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   const E: Emp[] = ((emps ?? []) as any[]).map((e) => ({ id: e.id, name: e.full_name, position: e.positions?.name ?? null }));
   const link = (o: Record<string, string>) => "/lich?" + new URLSearchParams({ w: monday, d: day, v: view, ...o }).toString();
   const myWeek = week.filter((s) => s.employeeId === me.id);
+  // Hàng của bảng tuần: quản lý thấy mọi nhân viên đang làm (kể cả chưa có ca); nhân viên thấy những người có ca, mình đứng đầu.
+  const gridRows: Emp[] = manage
+    ? [...E].sort((a, b) => (a.position ?? "zz").localeCompare(b.position ?? "zz") || a.name.localeCompare(b.name))
+    : [...new Map(week.map((s) => [s.employeeId, { id: s.employeeId, name: s.name, position: s.position }])).values()]
+        .sort((a, b) => Number(b.id === me.id) - Number(a.id === me.id) || (a.position ?? "").localeCompare(b.position ?? "") || a.name.localeCompare(b.name));
 
   return (
     <Page nav={{ role: me.role }}>
-      <BrandBand height={330}>
+      <BrandBand height={view === "ngay" ? 330 : 240}>
         <PageTitle
           caption={manage ? `Tuần ${ddmm(monday)} – ${ddmm(days[6])} · ${week.length} ca` : `Tuần này bạn có ${myWeek.length} ca`}
           title="Lịch ca"
@@ -69,8 +75,8 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
             active={view}
             items={[
               { key: "ngay", label: "Theo ngày", href: link({ v: "ngay" }) },
-              { key: "tuan", label: manage ? "Cả tuần" : "Ca của tôi", href: link({ v: "tuan" }) },
-              ...(manage ? [{ key: "duyet", label: `Chờ duyệt · ${pendingCount ?? 0}`, href: link({ v: "duyet" }) }] : [{ key: "doi", label: "Đổi ca", href: "/doi-ca" }]),
+              { key: "tuan", label: "Cả tuần", href: link({ v: "tuan" }) },
+              ...(manage ? [{ key: "duyet", label: `Chờ duyệt · ${pendingCount ?? 0}`, href: link({ v: "duyet" }) }] : [{ key: "cua-toi", label: "Ca của tôi", href: link({ v: "cua-toi" }) }, { key: "doi", label: "Đổi ca", href: "/doi-ca" }]),
             ]}
           />
         </div>
@@ -104,36 +110,11 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
           </>
         )}
 
-        {view === "tuan" && manage && (
-          <div className="overflow-x-auto rounded-[28px] bg-surface shadow-[var(--shadow-low)]">
-            <table className="w-full min-w-[620px] text-left">
-              <thead>
-                <tr className="border-b border-line-soft">
-                  <th className="t-title-xs sticky left-0 bg-surface px-3 py-3">Nhân viên</th>
-                  {days.map((d) => <th key={d} className={cx("t-title-xs px-1 py-3 text-center", d === today && "text-red")}>{weekdayShort(d)}<br />{d.slice(8)}</th>)}
-                </tr>
-              </thead>
-              <tbody>
-                {E.map((e) => (
-                  <tr key={e.id} className="border-b border-line-soft last:border-0">
-                    <td className="sticky left-0 bg-surface px-3 py-2"><span className="t-title-xs block max-w-[90px] truncate">{shortName(e.name)}</span><span className="t-caption block truncate text-ink-2">{e.position}</span></td>
-                    {days.map((d) => {
-                      const c = week.filter((s) => s.employeeId === e.id && s.date === d);
-                      return (
-                        <td key={d} className="px-0.5 py-1.5 text-center">
-                          {c.map((s) => <Link key={s.id} href={link({ v: "ngay", d })} className={cx("t-caption mb-0.5 block rounded-lg px-1 leading-4", s.status === "registered" ? "bg-amber-soft" : "bg-yellow-soft")}>{hhmm(s.startsAt)}<br />{hhmm(s.endsAt)}</Link>)}
-                          {!c.length && L.some((l) => l.employeeId === e.id && l.from <= d && l.to >= d) && <span className="t-caption text-amber">Nghỉ</span>}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+        {view === "tuan" && (
+          <WeekGrid days={days} today={today} templates={templates} rows={gridRows} week={week} leaves={L} meId={me.id} dayHref={(d) => link({ v: "ngay", d })} />
         )}
 
-        {view === "tuan" && !manage && (
+        {view === "cua-toi" && !manage && (
           <>
             <SectionTitle>Ca của tôi · tuần {ddmm(monday)}</SectionTitle>
             {myWeek.length === 0 ? <EmptyState icon="calendar" title="Tuần này chưa có ca" action={<ButtonLink href="/ca-trong" size="md">Xem ca trống</ButtonLink>}>Bạn có thể đăng ký ca ở chế độ “Theo ngày” hoặc nhận ca trống.</EmptyState> : (
