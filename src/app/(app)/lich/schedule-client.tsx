@@ -121,7 +121,7 @@ export function CopyWeekButton({ from, to, preview }: { from: string; to: string
   const router = useRouter();
   return (
     <>
-      <button onClick={() => setOpen(true)} aria-label="Copy lịch sang tuần sau" className="inline-flex size-11 items-center justify-center rounded-full bg-surface shadow-[var(--shadow-low)]"><Icon name="copy" size={20} /></button>
+      <button onClick={() => setOpen(true)} className="t-title-sm inline-flex h-11 items-center gap-1.5 rounded-full bg-surface px-4 shadow-[var(--shadow-low)]"><Icon name="copy" size={17} />Copy sang tuần sau</button>
       <Sheet open={open} onClose={() => setOpen(false)} title="Copy lịch sang tuần sau">
         <div className="flex items-center gap-2">
           <div className="flex-1 rounded-[20px] bg-subtle p-3"><p className="t-caption text-ink-2">Từ</p><p className="t-title-sm">{ddmm(from)} – {ddmm(new Date(Date.parse(from) + 6 * 864e5).toISOString().slice(0, 10))}</p></div>

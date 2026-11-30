@@ -114,7 +114,7 @@ export function WeekGrid({ days, today, templates, rows, week, leaves, meId, day
         </div>
       </div>
       ); return editable ? <WeekEditor options={legend.map((t) => ({ id: t.id, label: st.get(t.id)?.label ?? t.name, tone: st.get(t.id)?.tone ?? "", time: `${t.start}–${t.end}` }))}>{grid}</WeekEditor> : grid; })()}
-      <p className="t-caption text-center text-ink-3">{editable ? "Bấm vào ô để chọn ca (Sáng / Chiều / Full / Nghỉ) · ô viền nét đứt là ca đang chờ duyệt" : "Bấm vào một ô để xem ca ngày đó"}</p>
+      <p className="t-caption text-center text-ink-3">{editable ? `Bấm vào ô để chọn ca (${legend.map((t) => st.get(t.id)?.label ?? t.name).join(" / ")} / Nghỉ) · ô viền nét đứt là ca chờ duyệt` : "Bấm vào một ô để xem ca ngày đó"}</p>
     </div>
   );
 }

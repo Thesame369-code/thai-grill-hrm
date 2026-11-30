@@ -13,7 +13,7 @@ import { QuickCheck } from "./quick-check";
 
 export const metadata: Metadata = { title: "Việc ca" };
 
-function Row({ t, date, mine }: { t: TaskItem; date: string; mine: boolean }) {
+function Row({ t, date }: { t: TaskItem; date: string; mine?: boolean }) {
   const href = `/viec-ca/${t.id}?d=${date}`;
   return (
     <div className={cx("flex items-center gap-3 rounded-[24px] bg-surface p-3.5 shadow-[var(--shadow-low)]", t.overdue && "ring-[1.5px] ring-red/40")}>

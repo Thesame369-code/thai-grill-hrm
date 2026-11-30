@@ -43,10 +43,11 @@ export default async function PayrollTable({ searchParams }: { searchParams: Pro
                 <div className="min-w-0 flex-1"><p className="t-title-sm truncate">{r.name}</p><p className="t-caption text-ink-2">{r.pos} · {r.shifts} ca · {minutesLabel(r.minutes)}</p></div>
                 <div className="text-right"><p className="t-title tabular">{vnd(r.net)}</p>{r.slipStatus ? <Pill tone={STATUS[r.slipStatus]?.t}>{STATUS[r.slipStatus]?.l}</Pill> : <p className="t-caption text-ink-2">{PAY_TYPE_LABEL[r.payType]}</p>}</div>
               </div>
-              {(r.ot > 0 || r.comps.length > 0) && (
-                <div className="mt-2 flex flex-wrap gap-1.5 pl-[50px]">
+              {(r.ot > 0 || r.comps.length > 0 || !r.slipId) && (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-[50px]">
                   {r.ot > 0 && <span className="t-caption rounded-full bg-yellow-soft px-2 py-0.5">Tăng ca +{vnd(r.ot)}</span>}
                   {r.comps.map((c, i) => <span key={c.id ?? i} className={cx("t-caption rounded-full px-2 py-0.5", c.kind === "penalty" || c.kind === "deduction" ? "bg-red-soft text-red" : "bg-green-soft text-green")}>{c.label} {c.kind === "penalty" || c.kind === "deduction" ? "−" : "+"}{vnd(c.amount)}</span>)}
+                  {!r.slipId && <ComponentSheet periodId={p.id} employeeId={r.id} name={shortName(r.name)} comps={r.comps.filter((c) => c.id) as any} add={addComponent} remove={removeComponent} />}
                 </div>
               )}
             </>
@@ -56,7 +57,6 @@ export default async function PayrollTable({ searchParams }: { searchParams: Pro
           ) : (
             <div key={r.id} className="rounded-[24px] bg-surface p-3.5 shadow-[var(--shadow-low)]">
               {inner}
-              <div className="mt-2 pl-[50px]"><ComponentSheet periodId={p.id} employeeId={r.id} name={shortName(r.name)} comps={r.comps.filter((c) => c.id) as any} add={addComponent} remove={removeComponent} /></div>
             </div>
           );
         })}

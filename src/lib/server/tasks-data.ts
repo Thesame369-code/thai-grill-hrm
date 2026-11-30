@@ -46,3 +46,16 @@ export async function tasksFor(opts: { branchId: string; date: string; templateI
   );
   return items.sort((a, b) => order[a.phase] - order[b.phase] || (a.dueTime ?? "99").localeCompare(b.dueTime ?? "99"));
 }
+
+/** Tóm tắt việc ca hôm nay của cả quán (theo các nhóm ca mẫu × vị trí đang có người làm). */
+export async function todayTaskSummary(branchId: string, date: string) {
+  const { data } = await admin()
+    .from("schedules")
+    .select("shift_template_id, employees!schedules_employee_id_fkey!inner(position_id)")
+    .eq("branch_id", branchId).eq("work_date", date).eq("status", "approved");
+  const groups = new Map<string, { templateId: string; positionId: string | null }>();
+  for (const s of (data ?? []) as any[]) groups.set(`${s.shift_template_id}:${s.employees.position_id}`, { templateId: s.shift_template_id, positionId: s.employees.position_id });
+  const lists = await Promise.all([...groups.values()].map((g) => tasksFor({ branchId, date, templateId: g.templateId, positionId: g.positionId })));
+  const all = lists.flat();
+  return { total: all.length, done: all.filter((t) => t.done).length, overdue: all.filter((t) => t.overdue).length };
+}

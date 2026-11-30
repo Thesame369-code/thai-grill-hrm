@@ -14,7 +14,7 @@ const TONES = [["bg-yellow", "bg-yellow-soft text-yellow-ink", "sun"], ["bg-yell
 export default async function TemplatesPage() {
   const me = await requireMe(["owner", "manager"]);
   const { data } = await admin().from("shift_templates").select("*").eq("branch_id", me.branchId).order("active", { ascending: false }).order("start_time");
-  const list = (data ?? []).map((t, i) => ({ ...t, start: t.start_time.slice(0, 5), end: t.end_time.slice(0, 5), tone: TONES[Math.min(3, Number(t.start_time.slice(0, 2)) >= 19 ? 3 : Number(t.start_time.slice(0, 2)) >= 15 ? 2 : templateMinutes({ startTime: t.start_time.slice(0, 5), endTime: t.end_time.slice(0, 5) }) > 540 ? 1 : 0)] }));
+  const list = (data ?? []).map((t) => ({ ...t, start: t.start_time.slice(0, 5), end: t.end_time.slice(0, 5), tone: TONES[Math.min(3, Number(t.start_time.slice(0, 2)) >= 19 ? 3 : Number(t.start_time.slice(0, 2)) >= 15 ? 2 : templateMinutes({ startTime: t.start_time.slice(0, 5), endTime: t.end_time.slice(0, 5) }) > 540 ? 1 : 0)] }));
   const hours = ["06h", "09h", "12h", "15h", "18h", "21h", "00h", "03h"];
   const pos = (hm: string) => ((((Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5))) - 360 + 1440) % 1440) / 1440) * 100;
   return (
