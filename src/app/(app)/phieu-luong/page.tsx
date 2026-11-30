@@ -44,9 +44,9 @@ export default async function PayslipsPage() {
           <div className="mt-3 flex h-[96px] items-end gap-3">
             {chart.map((c) => (
               <div key={c.m} className="flex flex-1 flex-col items-center gap-1">
-                <span className={cx("t-caption tabular", c.cur ? "text-yellow-bright" : "opacity-60")}>{vndShort(c.v).replace("tr", "")}</span>
-                <span className={cx("w-6 rounded-md", c.cur ? "bg-yellow" : "bg-line-dark")} style={{ height: Math.max(8, (c.v / max) * 56) }} />
-                <span className="t-caption opacity-60">{c.m}</span>
+                <span className={cx("t-caption font-semibold tabular", c.cur ? "text-yellow-bright" : "opacity-60")}>{vndShort(c.v)}</span>
+                <span className={cx("w-9 rounded-t-[6px] rounded-b-[3px]", c.cur ? "bg-yellow" : "bg-line-dark")} style={{ height: Math.max(8, (c.v / max) * 52) }} />
+                <span className="t-caption opacity-60">{c.m}{c.cur ? " · tạm" : ""}</span>
               </div>
             ))}
           </div>

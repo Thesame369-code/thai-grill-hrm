@@ -59,7 +59,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
     <Page nav={{ role: me.role }}>
       <BrandBand height={view === "ngay" ? 330 : 240}>
         <PageTitle
-          caption={manage ? `Tuần ${ddmm(monday)} – ${ddmm(days[6])} · ${week.length} ca` : `Tuần này bạn có ${myWeek.length} ca`}
+          caption={manage ? `${week.length} ca trong tuần` : `Tuần này bạn có ${myWeek.length} ca`}
           title="Lịch ca"
           right={manage && preview ? <CopyWeekButton from={monday} to={addDays(monday, 7)} preview={preview} /> : <Link href="/ca-trong" className="t-title-sm inline-flex h-11 items-center gap-1.5 rounded-full bg-inverted px-4 text-white"><Icon name="plus" size={16} />Ca trống</Link>}
         />

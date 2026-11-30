@@ -57,9 +57,9 @@ export function WeekGrid({ days, today, templates, rows, week, leaves, meId, day
       </div>
 
       {(() => { const grid = (
-      <div className="overflow-hidden rounded-[24px] bg-surface shadow-[var(--shadow-low)]" role="table" aria-label="Lịch làm cả tuần">
+      <div className="overflow-clip rounded-[24px] bg-surface shadow-[var(--shadow-low)]" role="table" aria-label="Lịch làm cả tuần">
         {/* Hàng ngày */}
-        <div className={cx(cols, "border-b border-line-soft")} role="row">
+        <div className={cx(cols, "sticky top-0 z-10 border-b border-line-soft bg-surface/95 backdrop-blur")} role="row">
           <span className="t-caption px-2 py-2.5 text-ink-2" role="columnheader">Tên</span>
           {days.map((d) => (
             <Link key={d} href={dayHref(d)} role="columnheader" className={cx("flex flex-col items-center py-2", d === today && "bg-yellow-soft")}>
