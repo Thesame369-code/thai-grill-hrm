@@ -28,13 +28,17 @@ export async function saveRules(_: unknown, fd: FormData): Promise<ActionResult>
       ot_multiplier_weekday: pct("ot_weekday"), ot_multiplier_weekend: pct("ot_weekend"), ot_multiplier_holiday: pct("ot_holiday"), holiday_regular_multiplier: pct("holiday_regular"),
       night_premium: pct("night_premium"), late_grace_minutes: Math.round(num(fd, "late_grace")), ot_min_minutes: Math.round(num(fd, "ot_min")), ot_rounding_minutes: Math.round(num(fd, "ot_rounding")), payday_of_month: Math.round(num(fd, "payday")),
     };
-    if (row.ot_multiplier_weekday < 1.5 || row.ot_multiplier_weekend < 2 || row.ot_multiplier_holiday < 3) throw new ActionError("Hệ số tăng ca không được thấp hơn luật (150% / 200% / 300%)");
-    if (row.night_premium < 0.3) throw new ActionError("Phụ cấp làm đêm tối thiểu 30%");
+    // Chủ quán chọn "tăng ca = lương giờ thường" để dễ tính lương → ngày thường & cuối tuần 100%, bỏ phần cộng 20% tăng ca đêm.
+    const flatOt = fd.get("flat_ot") !== null;
+    const extra: Record<string, number> = {};
+    if (flatOt) { row.ot_multiplier_weekday = 1; row.ot_multiplier_weekend = 1; extra.night_ot_extra = 0; }
+    else extra.night_ot_extra = 0.2;
+    if (row.ot_multiplier_weekday < 1 || row.ot_multiplier_weekend < 1 || row.ot_multiplier_holiday < 1) throw new ActionError("Hệ số tăng ca tối thiểu 100%");
     if (Object.values(row).some((v) => !Number.isFinite(v) || v < 0)) throw new ActionError("Giá trị không hợp lệ");
     if (row.payday_of_month < 1 || row.payday_of_month > 28) throw new ActionError("Ngày trả lương 1–28");
     if (![5, 10, 15, 30].includes(row.ot_rounding_minutes)) throw new ActionError("Làm tròn tăng ca 5/10/15/30 phút");
-    await admin().from("branches").update(row).eq("id", me.branchId);
-    await audit(me.id, "settings", "Cập nhật hệ số lương", `TC ${row.ot_multiplier_weekday * 100}/${row.ot_multiplier_weekend * 100}/${row.ot_multiplier_holiday * 100}% · đêm +${row.night_premium * 100}%`);
+    await admin().from("branches").update({ ...row, ...extra }).eq("id", me.branchId);
+    await audit(me.id, "settings", "Cập nhật hệ số lương", `${flatOt ? "Tăng ca = lương giờ thường · " : ""}TC ${Math.round(row.ot_multiplier_weekday * 100)}/${Math.round(row.ot_multiplier_weekend * 100)}/${Math.round(row.ot_multiplier_holiday * 100)}% · đêm +${Math.round(row.night_premium * 100)}%`);
   }, "Đã lưu quy tắc tính lương");
 }
 
