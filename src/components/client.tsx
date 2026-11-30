@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { createContext, startTransition, useActionState, useContext, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import { useFormStatus } from "react-dom";
+import { createPortal, useFormStatus } from "react-dom";
 import { Icon } from "./icons";
 import { buttonClass, cx, fieldBox, type ButtonSize, type ButtonVariant } from "./ui";
 import { toast } from "./toast";
@@ -91,6 +91,16 @@ export function ActionButton({ action, args, children, variant = "primary", size
 }
 
 // ───────── Bottom sheet & hộp thoại ─────────
+/**
+ * Đưa lớp phủ (sheet / hộp thoại) ra thẳng <body>: không bị kẹt dưới thanh menu dưới
+ * dù nút mở nằm trong vùng có lớp riêng (vd phần đầu trang màu vàng).
+ */
+function Overlay({ children }: { children: ReactNode }) {
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  useEffect(() => setEl(document.body), []);
+  return el ? createPortal(children, el) : null;
+}
+
 export function Sheet({ open, onClose, children, title, sub }: { open: boolean; onClose: () => void; children: ReactNode; title?: ReactNode; sub?: ReactNode }) {
   useEffect(() => {
     if (!open) return;
@@ -105,6 +115,7 @@ export function Sheet({ open, onClose, children, title, sub }: { open: boolean; 
   }, [open, onClose]);
   if (!open) return null;
   return (
+    <Overlay>
     <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal>
       <button aria-label="Đóng" className="animate-fade absolute inset-0 bg-black/45" onClick={onClose} />
       <div className="animate-sheet relative max-h-[92dvh] w-full max-w-[480px] overflow-y-auto rounded-t-[28px] bg-surface px-4 pt-2 pb-safe">
@@ -123,16 +134,19 @@ export function Sheet({ open, onClose, children, title, sub }: { open: boolean; 
         <div className="pb-4">{children}</div>
       </div>
     </div>
+    </Overlay>
   );
 }
 
 export function Dialog({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center px-6" role="dialog" aria-modal>
-      <button aria-label="Đóng" className="animate-fade absolute inset-0 bg-black/45" onClick={onClose} />
-      <div className="animate-pop relative w-full max-w-[360px] rounded-[28px] bg-surface p-5 text-center">{children}</div>
-    </div>
+    <Overlay>
+      <div className="fixed inset-0 z-50 flex items-center justify-center px-6" role="dialog" aria-modal>
+        <button aria-label="Đóng" className="animate-fade absolute inset-0 bg-black/45" onClick={onClose} />
+        <div className="animate-pop relative w-full max-w-[360px] rounded-[28px] bg-surface p-5 text-center">{children}</div>
+      </div>
+    </Overlay>
   );
 }
 
