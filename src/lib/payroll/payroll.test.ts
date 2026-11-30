@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeAttendance, nightOverlapMinutes, type ShiftInput } from "./attendance";
-import { computePayslip, type ShiftLine } from "./payslip";
+import { computePayslip, DEFAULT_PAY_RULES as DEFAULT_PAY_RULES_FOR_TEST, type ShiftLine } from "./payslip";
 
 /** Giờ Việt Nam → Date. vn("2026-11-16 17:00") */
 const vn = (s: string) => new Date(s.replace(" ", "T") + ":00+07:00");
@@ -245,5 +245,22 @@ describe("computePayslip — đổi mức lương giữa kỳ theo ngày hiệu 
     const a = computeAttendance(eveningShift());
     const p = computePayslip({ payType: "monthly", monthlySalary: 7_800_000 }, [line({ attendance: a, pay: { payType: "hourly", hourlyRate: 99_000 } })]);
     expect(p.lines[0].hourlyRate).toBe(37_500); // 7.8tr ÷ 26 ÷ 8
+  });
+});
+
+describe("computePayslip — ở lại sau ca trong giới hạn 8 giờ/ngày", () => {
+  const rules = { ...DEFAULT_PAY_RULES_FOR_TEST, normalDayMinutes: 480 };
+  it("ca 6h + ở lại 45p (tổng < 8h) → tính lương giờ thường 25k, không nhân 150%", () => {
+    const a = computeAttendance(eveningShift({ checkOut: vn("2026-11-16 23:50"), overtimeApproved: true }));
+    const p = computePayslip({ payType: "hourly", hourlyRate: 25_000 }, [line({ attendance: a })], [], rules);
+    expect(a.overtimeMinutes).toBe(45);
+    expect(p.overtimePay).toBe(18_750); // 0.75h × 25.000 × 100%
+    expect(p.nightPay).toBe(Math.round(25_000 * 0.3) + Math.round(25_000 * 0.75 * 0.3)); // chỉ phụ cấp đêm 30%, không cộng 20% tăng ca đêm
+  });
+  it("vượt 8h: phần vượt mới × 150%", () => {
+    const a = { ...computeAttendance(eveningShift()), regularMinutes: 420, overtimeMinutes: 120, nightRegularMinutes: 0, nightOvertimeMinutes: 0 };
+    const p = computePayslip({ payType: "hourly", hourlyRate: 30_000 }, [line({ attendance: a as any })], [], rules);
+    // 60p trong giới hạn × 100% + 60p vượt × 150%
+    expect(p.overtimePay).toBe(30_000 + 45_000);
   });
 });

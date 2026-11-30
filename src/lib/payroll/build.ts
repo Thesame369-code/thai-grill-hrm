@@ -60,6 +60,7 @@ export function payRules(b: Branch): PayRules {
     nightPremium: b.night_premium,
     nightOvertimeExtra: b.night_ot_extra,
     netRoundingDown: 1,
+    normalDayMinutes: 480, // 8 giờ/ngày: ở lại sau ca mà chưa quá 8h → lương giờ thường
   };
 }
 
