@@ -92,7 +92,7 @@ export function PayBreakdown({ v, highlightOt }: { v: PayslipView; highlightOt?:
     : { label: "Lương tháng", sub: `${vnd(v.monthlySalary)} / 26 ngày công` };
   const income = [
     { ...baseLabel, amount: vnd(v.scheduledBasePay) },
-    ...(v.overtimePay ? [{ label: "Làm thêm giờ (đã duyệt)", sub: `${minutesLabel(v.totalOvertimeMinutes)} · lương giờ thường, phần quá 8h/ngày × 150%`, amount: vnd(v.overtimePay), highlight: highlightOt }] : []),
+    ...(v.overtimePay ? [{ label: "Tăng ca (đã duyệt)", sub: `${minutesLabel(v.totalOvertimeMinutes)} × ${vnd(Math.round(v.overtimePay / (v.totalOvertimeMinutes / 60)))}/giờ`, amount: vnd(v.overtimePay), highlight: highlightOt }] : []),
     ...(v.nightPay ? [{ label: "Phụ cấp làm đêm", sub: `${minutesLabel(v.totalNightMinutes)} sau 22:00 × 30%`, amount: vnd(v.nightPay) }] : []),
   ];
   const extras = v.components.filter((c) => c.kind === "allowance" || c.kind === "bonus").map((c) => ({ label: c.label, sub: c.kind === "allowance" ? "Phụ cấp" : "Thưởng", amount: vnd(c.amount) }));

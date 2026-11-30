@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ActionButton, ActionForm } from "@/components/client";
 import { AddHoliday } from "./add-holiday";
 import { BrandBand, Page, StickyFooter, TopBar } from "@/components/shell";
-import { Card, cx, Note } from "@/components/ui";
+import { Card, cx, Note, Toggle } from "@/components/ui";
 import { addHoliday, removeHoliday, saveRules } from "@/lib/actions/settings";
 import { ddmm } from "@/lib/format";
 import { todayVN, weekdayShort } from "@/lib/schedule";
@@ -38,8 +38,9 @@ export default async function RuleSettings() {
         <ActionForm action={saveRules} className="flex flex-col gap-4" id="rules">
           <Card>
             <p className="t-title-sm">Hệ số tăng ca</p>
-            <p className="t-caption mt-1 rounded-[14px] bg-yellow-soft px-3 py-2">Ở lại sau ca mà tổng giờ trong ngày <b>chưa quá 8 tiếng</b> → tính <b>lương giờ thường</b>. Hệ số dưới đây chỉ áp dụng cho phần <b>vượt 8 tiếng/ngày</b> (BLLĐ 2019).</p>
-            <Num name="ot_weekday" label="Ngày thường" value={pct(b.ot_multiplier_weekday)} suffix="%" hint="Luật tối thiểu 150%" />
+            <Toggle name="flat_ot" defaultChecked={(b.ot_multiplier_weekday === 1 && b.ot_multiplier_weekend === 1)} label="Tăng ca tính bằng lương giờ thường" sub="Bật: mọi giờ tăng ca (ngày thường & cuối tuần) = lương giờ của từng người, vd 25k/giờ. Hai ô Ngày thường / Cuối tuần bên dưới sẽ không dùng." />
+            <p className="t-caption mt-1 rounded-[14px] bg-yellow-soft px-3 py-2">Khi <b>tắt</b>: ở lại sau ca mà tổng giờ trong ngày chưa quá 8 tiếng vẫn tính lương thường; phần vượt 8 tiếng nhân hệ số bên dưới (mức tối thiểu theo BLLĐ 2019: 150% / 200% / 300%).</p>
+            <Num name="ot_weekday" label="Ngày thường" value={pct(b.ot_multiplier_weekday)} suffix="%" hint="Luật: tối thiểu 150%" />
             <Num name="ot_weekend" label="Cuối tuần" value={pct(b.ot_multiplier_weekend)} suffix="%" hint="Tối thiểu 200%" />
             <Num name="ot_holiday" label="Ngày lễ, Tết" value={pct(b.ot_multiplier_holiday)} suffix="%" hint="Tối thiểu 300%" />
             <Num name="holiday_regular" label="Làm giờ thường ngày lễ" value={pct(b.holiday_regular_multiplier)} suffix="%" />
