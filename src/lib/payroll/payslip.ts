@@ -23,6 +23,12 @@ export interface PayRules {
   nightOvertimeExtra: number;
   /** Làm tròn thực lĩnh xuống bội số này (1 = không làm tròn, 1000 = tròn nghìn). */
   netRoundingDown: number;
+  /**
+   * Giờ làm bình thường tối đa trong ngày (BLLĐ 2019 Đ.105: 8 giờ = 480 phút).
+   * Giờ ở lại sau ca mà tổng chưa vượt mức này vẫn là giờ bình thường → tính lương giờ thường;
+   * chỉ phần vượt mới nhân hệ số tăng ca. Bỏ trống = mọi phút sau ca đều nhân hệ số tăng ca.
+   */
+  normalDayMinutes?: number;
 }
 
 export const DEFAULT_PAY_RULES: PayRules = {
@@ -174,10 +180,15 @@ export function computePayslip(
     const lateDeduction = attended ? Math.max(0, fullPay - workedPay) : 0;
     // Lương tháng: giờ thường đã nằm trong lương tháng, chỉ trừ trễ & cộng tăng ca/giờ đêm.
     const regularPay = monthly ? (s.dayType === "holiday" ? money(perMin * a.regularMinutes * (rules.regularMultiplier.holiday - 1)) : 0) : workedPay;
-    const overtimePay = money(perMin * a.overtimeMinutes * rules.overtimeMultiplier[s.dayType]);
+    // Phút ở lại sau ca: phần còn trong giới hạn giờ bình thường/ngày tính lương thường, phần vượt mới là tăng ca.
+    const baseOt = rules.normalDayMinutes != null ? Math.max(0, Math.min(a.overtimeMinutes, rules.normalDayMinutes - a.regularMinutes)) : 0;
+    const premiumOt = a.overtimeMinutes - baseOt;
+    const overtimePay = money(perMin * baseOt * rules.regularMultiplier[s.dayType] + perMin * premiumOt * rules.overtimeMultiplier[s.dayType]);
+    // Giờ đêm nằm ở cuối ca → các phút vượt giới hạn rơi vào giờ đêm trước.
+    const nightPremiumOt = Math.min(a.nightOvertimeMinutes, premiumOt);
     const nightPay = money(
-      perMin * a.nightRegularMinutes * rules.nightPremium +
-        perMin * a.nightOvertimeMinutes * (rules.nightPremium + rules.nightOvertimeExtra),
+      perMin * (a.nightRegularMinutes + a.nightOvertimeMinutes - nightPremiumOt) * rules.nightPremium +
+        perMin * nightPremiumOt * (rules.nightPremium + rules.nightOvertimeExtra),
     );
     lines.push({
       date: s.date,
