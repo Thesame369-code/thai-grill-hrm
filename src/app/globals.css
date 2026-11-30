@@ -106,3 +106,17 @@ body {
 .animate-sheet { animation: sheet-up 0.22s ease-out; }
 .animate-fade { animation: fade-in 0.18s ease-out; }
 .animate-pop { animation: pop-in 0.18s ease-out; }
+
+
+/* Phản hồi khi chạm: thẻ / nút có bóng hơi lún xuống */
+:where(a, button)[class*="shadow-"] { transition: transform 0.12s ease, box-shadow 0.12s ease; }
+:where(a, button)[class*="shadow-"]:active { transform: scale(0.985); }
+@media (prefers-reduced-motion: reduce) {
+  :where(a, button)[class*="shadow-"]:active { transform: none; }
+}
+
+/* Nội dung trang hiện dần khi chuyển trang (chỉ opacity — không tạo transform cho phần tử fixed) */
+main > :not(nav):not([data-sticky-footer]) { animation: fade-in 0.2s ease-out backwards; }
+@media (prefers-reduced-motion: reduce) {
+  main > * { animation: none !important; }
+}
