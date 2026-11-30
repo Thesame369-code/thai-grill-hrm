@@ -28,6 +28,16 @@ export async function GET(req: NextRequest) {
     await db.storage.from("task-photos").remove(tl.map((t) => t.photo!));
     await db.from("task_logs").update({ photo: null }).in("id", tl.map((t) => t.id));
   }
+  // Mức lương hẹn ngày: tới ngày hiệu lực thì cập nhật "mức hiện tại" của nhân viên
+  const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+  const { data: due } = await db.from("pay_rates").select("employee_id, effective_from, pay_type, hourly_rate, shift_rate, standard_shift_hours, monthly_salary").lte("effective_from", today).gt("effective_from", "2000-01-01").order("effective_from");
+  const latest = new Map<string, any>();
+  for (const r of due ?? []) latest.set(r.employee_id, r);
+  let payUpdated = 0;
+  for (const [empId, r] of latest) {
+    const { error } = await db.from("employees").update({ pay_type: r.pay_type, hourly_rate: r.hourly_rate, shift_rate: r.shift_rate, standard_shift_hours: r.standard_shift_hours ?? 6, monthly_salary: r.monthly_salary }).eq("id", empId);
+    if (!error) payUpdated++;
+  }
   await db.from("password_resets").delete().lt("created_at", new Date(Date.now() - 86400e3).toISOString());
-  return NextResponse.json({ ok: true, selfies, taskPhotos: tl?.length ?? 0 });
+  return NextResponse.json({ ok: true, selfies, taskPhotos: tl?.length ?? 0, payUpdated });
 }

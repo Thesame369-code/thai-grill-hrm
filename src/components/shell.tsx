@@ -39,9 +39,9 @@ export function PageTitle({ caption, title, right }: { caption?: ReactNode; titl
     <div className="flex items-end gap-3 pt-2 pb-4">
       <div className="min-w-0 flex-1">
         {caption && <p className="t-body truncate opacity-70">{caption}</p>}
-        <h1 className="t-heading-lg">{title}</h1>
+        <h1 className="t-heading-lg whitespace-nowrap">{title}</h1>
       </div>
-      {right}
+      {right ? <div className="shrink-0">{right}</div> : null}
     </div>
   );
 }

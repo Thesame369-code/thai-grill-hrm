@@ -6,6 +6,7 @@ import { createTask } from "@/lib/actions/tasks";
 import { todayVN } from "@/lib/schedule";
 import { requireMe } from "@/lib/server/auth";
 import { admin } from "@/lib/supabase/admin";
+import { byPosition } from "@/lib/positions";
 
 export const metadata: Metadata = { title: "Giao việc" };
 
@@ -37,8 +38,8 @@ export default async function NewTask() {
           <TextField name="due_time" label="Hạn (tuỳ chọn)" type="time" />
         </Card>
         <Card className="flex flex-col gap-3">
-          <SelectField name="assign" label="Giao cho" defaultValue={`pos:${pos?.[0]?.id ?? ""}`} options={[
-            ...(pos ?? []).map((p) => ({ value: `pos:${p.id}`, label: `Vị trí: ${p.name}` })),
+          <SelectField name="assign" label="Giao cho" defaultValue={`pos:${[...(pos ?? [])].sort(byPosition((p) => p.name))[0]?.id ?? ""}`} options={[
+            ...[...(pos ?? [])].sort(byPosition((p) => p.name)).map((p) => ({ value: `pos:${p.id}`, label: `Vị trí: ${p.name}` })),
             { value: "all:", label: "Mọi người trong ca" },
             ...(emps ?? []).map((e) => ({ value: `emp:${e.id}`, label: `Riêng: ${e.full_name}` })),
           ]} />

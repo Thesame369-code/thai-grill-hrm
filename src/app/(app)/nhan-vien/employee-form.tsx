@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ActionForm, Dialog, SelectField, Submit, TextField } from "@/components/client";
+import { byPosition } from "@/lib/positions";
 import { Icon } from "@/components/icons";
 import { buttonClass, cx } from "@/components/ui";
 import { createEmployee, updateEmployee } from "@/lib/actions/staff";
@@ -10,6 +11,7 @@ import { vnd } from "@/lib/format";
 export type EmpInit = { id?: string; full_name?: string; phone?: string; position_id?: string | null; role?: string; pay_type?: string; shift_rate?: number | null; standard_shift_hours?: number; hourly_rate?: number | null; monthly_salary?: number | null; hired_on?: string | null; bank_name?: string | null; bank_account?: string | null };
 
 export function EmployeeForm({ init = {}, positions, isOwner, today }: { init?: EmpInit; positions: { id: string; name: string }[]; isOwner: boolean; today: string }) {
+  const sortedPos = [...positions].sort(byPosition((p) => p.name));
   const [payType, setPayType] = useState(init.pay_type ?? "per_shift");
   const [rate, setRate] = useState(String(init.shift_rate ?? ""));
   const [hours, setHours] = useState(String(init.standard_shift_hours ?? 6));
@@ -24,7 +26,7 @@ export function EmployeeForm({ init = {}, positions, isOwner, today }: { init?: 
         <TextField name="full_name" label="Họ và tên" required defaultValue={init.full_name} placeholder="vd. Đặng Minh Khoa" />
         <TextField name="phone" label="Số điện thoại (đăng nhập)" icon="phone" inputMode="tel" required defaultValue={init.phone} hint={editing ? undefined : "Mật khẩu tạm sẽ hiện sau khi tạo, nhân viên đổi ở lần đăng nhập đầu."} />
         <div className="grid grid-cols-2 gap-3">
-          <SelectField name="position_id" label="Vị trí" defaultValue={init.position_id ?? positions[0]?.id} options={positions.map((p) => ({ value: p.id, label: p.name }))} />
+          <SelectField name="position_id" label="Vị trí" defaultValue={init.position_id ?? sortedPos[0]?.id} options={sortedPos.map((p) => ({ value: p.id, label: p.name }))} />
           <SelectField name="role" label="Vai trò" defaultValue={init.role ?? "staff"} options={[{ value: "staff", label: "Nhân viên" }, ...(isOwner ? [{ value: "manager", label: "Quản lý" }, { value: "owner", label: "Chủ quán" }] : [])]} />
         </div>
         <p className="t-title-sm mt-1">Kiểu trả lương</p>
@@ -45,6 +47,7 @@ export function EmployeeForm({ init = {}, positions, isOwner, today }: { init?: 
         )}
         {payType === "hourly" && <TextField name="hourly_rate" label="Lương mỗi giờ" inputMode="numeric" required defaultValue={init.hourly_rate ?? ""} placeholder="25000" />}
         {payType === "monthly" && <TextField name="monthly_salary" label="Lương tháng" inputMode="numeric" required defaultValue={init.monthly_salary ?? ""} placeholder="12000000" hint="Tăng ca tính theo 26 ngày × 8 giờ" />}
+        {editing && <TextField name="pay_effective_from" label="Mức lương trên áp dụng từ ngày" type="date" defaultValue={today} hint="Chỉ có tác dụng khi đổi lương. Ca trước ngày này vẫn tính mức cũ — vd thử việc 22k, từ 01/12 lên 25k." />}
         <TextField name="hired_on" label="Ngày vào làm" type="date" defaultValue={init.hired_on ?? today} />
         {editing && (
           <div className="grid grid-cols-2 gap-3">

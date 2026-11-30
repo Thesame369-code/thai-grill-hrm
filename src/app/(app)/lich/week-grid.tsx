@@ -3,6 +3,7 @@ import { cx } from "@/components/ui";
 import { hhmm, shortName } from "@/lib/format";
 import { weekdayShort } from "@/lib/schedule";
 import type { Emp, Leave, Sch, Tpl } from "./schedule-client";
+import { EditCell, WeekEditor } from "./week-editor";
 
 /**
  * Màu cố định theo ca (không phụ thuộc thứ hạng): ca ngắn theo giờ bắt đầu → vàng, đỏ, xanh…;
@@ -35,13 +36,13 @@ export function shiftStyles(templates: Tpl[]) {
   return map;
 }
 
-export function WeekGrid({ days, today, templates, rows, week, leaves, meId, dayHref }: {
-  days: string[]; today: string; templates: Tpl[]; rows: Emp[]; week: Sch[]; leaves: Leave[]; meId: string; dayHref: (d: string) => string;
+export function WeekGrid({ days, today, templates, rows, week, leaves, meId, dayHref, editable }: {
+  days: string[]; today: string; templates: Tpl[]; rows: Emp[]; week: Sch[]; leaves: Leave[]; meId: string; dayHref: (d: string) => string; editable?: boolean;
 }) {
   const st = shiftStyles(templates);
   const legend = [...templates].sort((a, b) => Number(minutes(a) >= 600) - Number(minutes(b) >= 600) || a.start.localeCompare(b.start));
   const onLeave = (id: string, d: string) => leaves.some((l) => l.employeeId === id && l.from <= d && l.to >= d);
-  const cols = "grid grid-cols-[minmax(64px,84px)_repeat(7,minmax(0,1fr))]";
+  const cols = "grid grid-cols-[64px_repeat(7,minmax(0,1fr))]";
   return (
     <div className="flex flex-col gap-3">
       {/* Chú thích màu */}
@@ -55,10 +56,11 @@ export function WeekGrid({ days, today, templates, rows, week, leaves, meId, day
         <span className="t-caption inline-flex items-center gap-1.5"><span className="t-title-xs rounded-md bg-subtle px-1.5 py-0.5 text-ink-3">Nghỉ</span><span className="text-ink-2">nghỉ phép</span></span>
       </div>
 
+      {(() => { const grid = (
       <div className="overflow-hidden rounded-[24px] bg-surface shadow-[var(--shadow-low)]" role="table" aria-label="Lịch làm cả tuần">
         {/* Hàng ngày */}
         <div className={cx(cols, "border-b border-line-soft")} role="row">
-          <span className="t-caption px-2.5 py-2.5 text-ink-2" role="columnheader">Nhân viên</span>
+          <span className="t-caption px-2 py-2.5 text-ink-2" role="columnheader">Tên</span>
           {days.map((d) => (
             <Link key={d} href={dayHref(d)} role="columnheader" className={cx("flex flex-col items-center py-2", d === today && "bg-yellow-soft")}>
               <span className={cx("t-title-xs", d === today ? "text-red" : "text-ink-2")}>{weekdayShort(d)}</span>
@@ -71,15 +73,14 @@ export function WeekGrid({ days, today, templates, rows, week, leaves, meId, day
           const mine = e.id === meId;
           return (
             <div key={e.id} className={cx(cols, "border-b border-line-soft last:border-0", mine && "bg-yellow-soft/60")} role="row">
-              <div className="min-w-0 px-2.5 py-2" role="rowheader">
-                <p className="t-title-xs truncate">{shortName(e.name)}</p>
+              <div className="min-w-0 px-2 py-2" role="rowheader">
+                <p className="t-title-xs line-clamp-2 break-words leading-[14px]">{shortName(e.name)}</p>
                 <p className={cx("truncate text-[10px] leading-4", mine ? "font-semibold text-yellow-ink" : "text-ink-2")}>{mine ? `Bạn${e.position ? ` · ${e.position}` : ""}` : e.position}</p>
               </div>
               {days.map((d) => {
                 const cell = week.filter((s) => s.employeeId === e.id && s.date === d);
-                return (
-                  <Link key={d} href={dayHref(d)} role="cell" className={cx("flex min-w-0 flex-col justify-center gap-0.5 px-0.5 py-1.5", d === today && "bg-yellow-soft/50")}
-                    aria-label={`${e.name}, ${weekdayShort(d)} ${d.slice(8)}: ${cell.length ? cell.map((s) => `${st.get(s.templateId ?? "")?.label ?? "Ca"} ${hhmm(s.startsAt)}–${hhmm(s.endsAt)}`).join(", ") : onLeave(e.id, d) ? "nghỉ phép" : "không có ca"}`}>
+                const aria = `${e.name}, ${weekdayShort(d)} ${d.slice(8)}: ${cell.length ? cell.map((s) => `${st.get(s.templateId ?? "")?.label ?? "Ca"} ${hhmm(s.startsAt)}–${hhmm(s.endsAt)}`).join(", ") : onLeave(e.id, d) ? "nghỉ phép" : "không có ca"}`;
+                const content = (<>
                     {cell.map((s) => {
                       const sty = st.get(s.templateId ?? "");
                       return (
@@ -92,7 +93,12 @@ export function WeekGrid({ days, today, templates, rows, week, leaves, meId, day
                     {!cell.length && (onLeave(e.id, d)
                       ? <span className="block rounded-md bg-subtle py-1 text-center text-[10.5px] font-semibold leading-3 text-ink-3">Nghỉ</span>
                       : <span className="block text-center text-[11px] leading-3 text-line">·</span>)}
-                  </Link>
+                  </>);
+                const cls = cx("flex min-w-0 flex-col justify-center gap-0.5 px-0.5 py-1.5", d === today && "bg-yellow-soft/50");
+                return editable ? (
+                  <EditCell key={d} employeeId={e.id} name={e.name} date={d} dayText={`${weekdayShort(d)} ${d.slice(8)}/${d.slice(5, 7)}`} current={cell.map((s) => s.templateId)} className={cls}>{content}</EditCell>
+                ) : (
+                  <Link key={d} href={dayHref(d)} role="cell" aria-label={aria} className={cls}>{content}</Link>
                 );
               })}
             </div>
@@ -101,13 +107,14 @@ export function WeekGrid({ days, today, templates, rows, week, leaves, meId, day
 
         {/* Tổng số người mỗi ngày */}
         <div className={cx(cols, "border-t border-line-soft bg-muted")} role="row">
-          <span className="t-caption px-2.5 py-2 text-ink-2">Số người</span>
+          <span className="t-caption px-2 py-2 text-ink-2">Số người</span>
           {days.map((d) => (
             <span key={d} className="t-title-xs flex items-center justify-center tabular">{new Set(week.filter((s) => s.date === d && s.status === "approved").map((s) => s.employeeId)).size}</span>
           ))}
         </div>
       </div>
-      <p className="t-caption text-center text-ink-3">Bấm vào một ô để xem / xếp ca ngày đó · ô viền nét đứt là ca đang chờ duyệt</p>
+      ); return editable ? <WeekEditor options={legend.map((t) => ({ id: t.id, label: st.get(t.id)?.label ?? t.name, tone: st.get(t.id)?.tone ?? "", time: `${t.start}–${t.end}` }))}>{grid}</WeekEditor> : grid; })()}
+      <p className="t-caption text-center text-ink-3">{editable ? "Bấm vào ô để chọn ca (Sáng / Chiều / Full / Nghỉ) · ô viền nét đứt là ca đang chờ duyệt" : "Bấm vào một ô để xem ca ngày đó"}</p>
     </div>
   );
 }

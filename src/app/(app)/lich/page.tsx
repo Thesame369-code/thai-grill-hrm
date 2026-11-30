@@ -4,7 +4,7 @@ import { Icon } from "@/components/icons";
 import { BrandBand, Page, PageTitle } from "@/components/shell";
 import { ActionButton } from "@/components/client";
 import { Avatar, ButtonLink, cx, EmptyState, FilterChips, SectionTitle } from "@/components/ui";
-import { decideRegistered } from "@/lib/actions/schedule";
+import { decideRegistered, notifyWeek } from "@/lib/actions/schedule";
 import { ddmm, ddmmyyyy, hhmm, shortName } from "@/lib/format";
 import { addDays, mondayOf, todayVN, weekDays, weekdayLong, weekdayShort } from "@/lib/schedule";
 import { isManager, requireMe } from "@/lib/server/auth";
@@ -12,6 +12,7 @@ import { previewCopyWeek } from "@/lib/server/schedule-data";
 import { admin } from "@/lib/supabase/admin";
 import { CopyWeekButton, ShiftCard, type Emp, type Leave, type Sch, type Tpl } from "./schedule-client";
 import { WeekGrid } from "./week-grid";
+import { byPosition } from "@/lib/positions";
 
 export const metadata: Metadata = { title: "Lịch ca" };
 
@@ -50,9 +51,9 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   const myWeek = week.filter((s) => s.employeeId === me.id);
   // Hàng của bảng tuần: quản lý thấy mọi nhân viên đang làm (kể cả chưa có ca); nhân viên thấy những người có ca, mình đứng đầu.
   const gridRows: Emp[] = manage
-    ? [...E].sort((a, b) => (a.position ?? "zz").localeCompare(b.position ?? "zz") || a.name.localeCompare(b.name))
+    ? [...E].sort(byPosition((x) => x.position))
     : [...new Map(week.map((s) => [s.employeeId, { id: s.employeeId, name: s.name, position: s.position }])).values()]
-        .sort((a, b) => Number(b.id === me.id) - Number(a.id === me.id) || (a.position ?? "").localeCompare(b.position ?? "") || a.name.localeCompare(b.name));
+        .sort((a, b) => Number(b.id === me.id) - Number(a.id === me.id) || byPosition((x: Emp) => x.position)(a, b));
 
   return (
     <Page nav={{ role: me.role }}>
@@ -111,7 +112,10 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
         )}
 
         {view === "tuan" && (
-          <WeekGrid days={days} today={today} templates={templates} rows={gridRows} week={week} leaves={L} meId={me.id} dayHref={(d) => link({ v: "ngay", d })} />
+          <>
+            <WeekGrid days={days} today={today} templates={templates} rows={gridRows} week={week} leaves={L} meId={me.id} dayHref={(d) => link({ v: "ngay", d })} editable={manage} />
+            {manage && week.length > 0 && <ActionButton action={notifyWeek} args={[monday]} variant="outline" size="lg" full confirm={`Gửi thông báo lịch tuần ${ddmm(monday)} – ${ddmm(days[6])} cho mọi người có ca?`}>Báo lịch tuần cho nhân viên</ActionButton>}
+          </>
         )}
 
         {view === "cua-toi" && !manage && (

@@ -98,3 +98,45 @@ export async function registerShift(templateId: string, workDate: string): Promi
     await audit(me.id, "schedule", `${shortName(me.fullName)} đăng ký ${t.name} ${ddmm(workDate)}`);
   }, "Đã đăng ký · chờ quản lý duyệt");
 }
+
+/**
+ * Xếp nhanh trên bảng tuần: đặt ca của 1 người trong 1 ngày (thay ca cũ), hoặc null = nghỉ.
+ * Không gửi thông báo từng ô (tránh spam khi xếp cả tuần) — dùng notifyWeek sau khi xếp xong.
+ */
+export async function setDayShift(employeeId: string, workDate: string, templateId: string | null): Promise<ActionResult> {
+  return run(async () => {
+    const me = await actor([...MANAGE]);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(workDate)) throw new ActionError("Ngày không hợp lệ");
+    const db = admin();
+    const { data: existing } = await db.from("schedules").select("id, shift_template_id, attendance(check_in)").eq("employee_id", employeeId).eq("work_date", workDate).neq("status", "cancelled");
+    const rows = (existing ?? []) as any[];
+    if (templateId && rows.length === 1 && rows[0].shift_template_id === templateId) return;
+    if (rows.some((r) => r.attendance?.[0]?.check_in)) throw new ActionError("Ngày này người đó đã chấm công, không đổi ca được");
+    const t = templateId ? await template(templateId) : null;
+    if (t && t.branch_id !== me.branchId) throw new ActionError("Ca mẫu không thuộc quán");
+    if (rows.length) await db.from("schedules").update({ status: "cancelled" }).in("id", rows.map((r) => r.id));
+    if (t) {
+      const inst = shiftInstants(workDate, { startTime: t.start_time.slice(0, 5), endTime: t.end_time.slice(0, 5) });
+      const c = await conflictFor(employeeId, workDate, inst.startsAt, inst.endsAt);
+      const fail = async (msg: string) => {
+        if (rows.length) await db.from("schedules").update({ status: "approved" }).in("id", rows.map((r) => r.id)); // hoàn tác
+        throw new ActionError(msg);
+      };
+      if (c) await fail(c);
+      const { error } = await db.from("schedules").insert({ employee_id: employeeId, branch_id: t.branch_id, shift_template_id: t.id, work_date: workDate, starts_at: inst.startsAt, ends_at: inst.endsAt, unpaid_break_minutes: t.unpaid_break_minutes, status: "approved", created_by: me.id });
+      if (error) await fail(error.code === "23P01" ? "Trùng giờ với ca khác của người này" : "Không lưu được lịch");
+    }
+  });
+}
+
+/** Báo lịch tuần cho mọi người có ca (sau khi xếp xong trên bảng). */
+export async function notifyWeek(monday: string): Promise<ActionResult> {
+  return run(async () => {
+    const me = await actor([...MANAGE]);
+    const { data } = await admin().from("schedules").select("employee_id").eq("branch_id", me.branchId).eq("status", "approved").gte("work_date", monday).lte("work_date", addDays(monday, 6));
+    const ids = [...new Set((data ?? []).map((r) => r.employee_id))];
+    if (!ids.length) throw new ActionError("Tuần này chưa xếp ca cho ai");
+    await notify(ids, { kind: "shift", title: `Lịch tuần ${ddmm(monday)} – ${ddmm(addDays(monday, 6))} đã có`, body: "Mở Lịch ca để xem ca của bạn", link: `/lich?w=${monday}&v=tuan` });
+    await audit(me.id, "schedule", `Báo lịch tuần ${ddmm(monday)} cho ${ids.length} người`);
+  }, "Đã gửi thông báo lịch tuần");
+}

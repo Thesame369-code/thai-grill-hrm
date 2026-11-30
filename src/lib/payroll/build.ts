@@ -1,7 +1,7 @@
 // Tính công & lương từ dữ liệu DB. Không phụ thuộc Next (dùng được trong script seed).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { computeAttendance, type AttendanceResult, type AttendanceRules } from "./attendance";
-import { computePayslip, type DayType, type PayComponent, type PayRules, type Payslip, type ShiftLine } from "./payslip";
+import { computePayslip, type DayType, type PayType, type PayComponent, type PayRules, type Payslip, type ShiftLine } from "./payslip";
 import { addDays, todayVN, weekdayIndex } from "../schedule";
 
 // ───────────────────────── Chi nhánh & quy tắc ─────────────────────────
@@ -138,7 +138,7 @@ export interface PayslipBuild {
 export async function buildPayslip(db: SupabaseClient, emp: EmployeePayRow, periodStart: string, periodEnd: string, branchIn: Branch | Promise<Branch>, holidaysIn?: Promise<Map<string, string>> | Map<string, string>): Promise<PayslipBuild> {
   const today = todayVN();
   const lastDay = periodEnd < today ? periodEnd : addDays(today, -1);
-  const [{ data: sch }, { data: comps }, { data: leaves }, holidays] = await Promise.all([
+  const [{ data: sch }, { data: comps }, { data: leaves }, holidays, { data: rateRows }] = await Promise.all([
     db
       .from("schedules")
       .select("id, employee_id, work_date, starts_at, ends_at, unpaid_break_minutes, status, shift_template_id, shift_templates(name, coefficient, shift_rate), attendance(id, schedule_id, check_in, check_out, status, ot_status, ot_approved_minutes)")
@@ -152,7 +152,14 @@ export async function buildPayslip(db: SupabaseClient, emp: EmployeePayRow, peri
     db.from("leave_requests").select("from_date, to_date, days, leave_type").eq("employee_id", emp.id).eq("status", "approved").eq("leave_type", "unpaid")
       .lte("from_date", periodEnd).gte("to_date", periodStart),
     holidaysIn ?? holidaySet(db, periodStart, periodEnd),
+    // Lịch sử mức lương (bảng có thể chưa tồn tại trên DB cũ → data null, tính như trước)
+    db.from("pay_rates").select("effective_from, pay_type, hourly_rate, shift_rate, standard_shift_hours").eq("employee_id", emp.id).lte("effective_from", periodEnd).order("effective_from"),
   ]);
+  const rates = (rateRows ?? []) as { effective_from: string; pay_type: PayType; hourly_rate: number | null; shift_rate: number | null; standard_shift_hours: number | null }[];
+  const payOn = (date: string) => {
+    const r = [...rates].reverse().find((x) => x.effective_from <= date);
+    return r ? { payType: r.pay_type, hourlyRate: r.hourly_rate ?? undefined, shiftRate: r.shift_rate ?? undefined, standardShiftHours: r.standard_shift_hours != null ? Number(r.standard_shift_hours) : undefined } : undefined;
+  };
   // attendance được nhúng trong cùng truy vấn schedules (bớt 1 lượt gọi DB nối tiếp)
   const schedules = (sch ?? []) as unknown as (ScheduleRow & { attendance?: AttendanceRow[] })[];
   const byScheduleId = new Map(schedules.filter((s) => s.attendance?.[0]).map((s) => [s.id, s.attendance![0]]));
@@ -173,6 +180,7 @@ export async function buildPayslip(db: SupabaseClient, emp: EmployeePayRow, peri
       dayType: dayTypeOf(s.work_date, holidays),
       shiftCoefficient: Number(s.shift_templates?.coefficient ?? 1),
       shiftRate: s.shift_templates?.shift_rate ?? undefined,
+      pay: payOn(s.work_date),
       attendance: result,
     });
   }

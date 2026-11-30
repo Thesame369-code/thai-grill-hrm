@@ -27,9 +27,10 @@ export default async function EmployeeDetail({ params }: { params: Promise<{ id:
   const locked = !!e.locked_at;
   const manageAccount = canEdit && e.id !== me.id && e.role !== "owner";
   const { data: locker } = locked && e.locked_by ? await db.from("employees").select("full_name").eq("id", e.locked_by).maybeSingle() : { data: null };
-  const [{ count: future }, est] = await Promise.all([
+  const [{ count: future }, est, { data: rateRows }] = await Promise.all([
     db.from("schedules").select("id", { count: "exact", head: true }).eq("employee_id", id).eq("status", "approved").gt("work_date", today),
     e.role !== "owner" && e.status === "active" ? estimateFor(id, me.branchId) : Promise.resolve(null),
+    db.from("pay_rates").select("id, effective_from, pay_type, hourly_rate, shift_rate, monthly_salary").eq("employee_id", id).order("effective_from", { ascending: false }).limit(12),
   ]);
   const pay = e.pay_type === "per_shift" ? `${vnd(e.shift_rate)} / ca (${Number(e.standard_shift_hours)} giờ) = ${vnd(Math.round(e.shift_rate / Number(e.standard_shift_hours)))}/giờ` : e.pay_type === "hourly" ? `${vnd(e.hourly_rate)} / giờ` : `${vnd(e.monthly_salary)} / tháng`;
   return (
@@ -42,7 +43,7 @@ export default async function EmployeeDetail({ params }: { params: Promise<{ id:
             <p className="t-heading-sm truncate">{e.full_name}</p>
             <div className="mt-1 flex flex-wrap gap-1.5">
               <Pill tone="yellow" dot>{e.positions?.name ?? ROLE_LABEL[e.role]}</Pill>
-              {e.status !== "active" ? <Pill tone="negative" dot>Đã nghỉ{e.last_working_day ? ` từ ${ddmmyyyy(e.last_working_day)}` : ""}</Pill> : locked ? <Pill tone="negative" icon="lock">Đang khoá</Pill> : <Pill tone="positive" dot>Đang làm</Pill>}
+              {e.status !== "active" ? <Pill tone="negative" dot>Đã nghỉ{e.last_working_day ? ` từ ${ddmmyyyy(e.last_working_day)}` : ""}</Pill> : locked ? <Pill tone="negative" icon="lock">Tạm ngưng</Pill> : <Pill tone="positive" dot>Đang làm</Pill>}
             </div>
           </div>
         </div>
@@ -71,6 +72,26 @@ export default async function EmployeeDetail({ params }: { params: Promise<{ id:
           <KV label="Tài khoản nhận lương">{e.bank_account ? `${e.bank_name} · •••• ${e.bank_account.slice(-4)}` : "Chưa có"}</KV>
           <KV label="Đồng ý ảnh selfie" last>{e.photo_consent_at ? `Từ ${ddmmyyyy(e.photo_consent_at)}` : "Chưa đồng ý"}</KV>
         </div>
+        {(rateRows ?? []).length > 1 && (
+          <div className="flex flex-col gap-2">
+            <SectionTitle>Lịch sử lương</SectionTitle>
+            <div className="rounded-[24px] bg-surface px-4 shadow-[var(--shadow-low)]">
+              {(rateRows ?? []).map((r: any, i: number, all: any[]) => {
+                const amount = r.pay_type === "hourly" ? `${vnd(r.hourly_rate)}/giờ` : r.pay_type === "per_shift" ? `${vnd(r.shift_rate)}/ca` : `${vnd(r.monthly_salary)}/tháng`;
+                const current = r.effective_from <= today && !all.some((x) => x.effective_from <= today && x.effective_from > r.effective_from);
+                return (
+                  <div key={r.id} className={`flex items-center justify-between py-3 ${i < all.length - 1 ? "border-b border-line-soft" : ""}`}>
+                    <span className="t-caption text-ink-2">{r.effective_from === "2000-01-01" ? "Mức ban đầu" : `Từ ${ddmmyyyy(r.effective_from)}`}</span>
+                    <span className="flex items-center gap-2">
+                      <span className={`t-title-sm tabular ${current ? "" : "text-ink-2"}`}>{amount}</span>
+                      {current ? <Pill tone="positive">Đang áp dụng</Pill> : r.effective_from > today ? <Pill tone="warning">Sắp áp dụng</Pill> : null}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
         {est && (
           <>
             <SectionTitle right={<Link href={`/chu-quan/bang-luong?nv=${id}`} className="t-title-sm text-red">Bảng lương</Link>}>Tạm tính tháng này</SectionTitle>

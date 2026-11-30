@@ -63,6 +63,7 @@ export async function createEmployee(_: unknown, fd: FormData): Promise<ActionRe
     }
     await db.from("employee_branches").insert({ employee_id: emp.id, branch_id: me.branchId });
     await db.from("employee_prefs").insert({ employee_id: emp.id });
+    await db.from("pay_rates").insert({ employee_id: emp.id, effective_from: "2000-01-01", pay_type: pay.pay_type, hourly_rate: pay.hourly_rate ?? null, shift_rate: pay.shift_rate ?? null, standard_shift_hours: pay.standard_shift_hours ?? null, monthly_salary: pay.monthly_salary ?? null, created_by: me.id });
     await audit(me.id, "staff", `Thêm nhân viên ${name}`, `SĐT ${phone}`);
     return { id: emp.id, password, name, phone };
   });
@@ -89,10 +90,30 @@ export async function updateEmployee(_: unknown, fd: FormData): Promise<ActionRe
     const db = admin();
     const { data: dup } = await db.from("employees").select("id").eq("phone", phone).neq("id", id).maybeSingle();
     if (dup) throw new ActionError("Số điện thoại đã có người dùng");
-    await db.from("employees").update({ full_name: name, phone, role, position_id: String(fd.get("position_id") || "") || null, hired_on: String(fd.get("hired_on") || "") || null, bank_name: String(fd.get("bank_name") || "") || null, bank_account: String(fd.get("bank_account") || "") || null, ...pay }).eq("id", id);
+    // Đổi lương có ngày hiệu lực: ghi lịch sử; chỉ đổi "mức hiện tại" khi ngày hiệu lực đã tới.
+    const { data: cur } = await db.from("employees").select("pay_type, hourly_rate, shift_rate, standard_shift_hours, monthly_salary, hired_on").eq("id", id).single();
+    const keys = ["pay_type", "hourly_rate", "shift_rate", "standard_shift_hours", "monthly_salary"] as const;
+    const norm = (v: unknown) => (v == null || v === "" ? null : String(Number(v) || v));
+    const changed = keys.some((k) => k in pay && norm((pay as any)[k]) !== norm((cur as any)?.[k]));
+    const eff = String(fd.get("pay_effective_from") || "") || todayVN();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(eff)) throw new ActionError("Ngày áp dụng lương mới chưa hợp lệ");
+    let payNote = "";
+    if (changed) {
+      const row = (p: any, from: string) => ({ employee_id: id, effective_from: from, pay_type: p.pay_type, hourly_rate: p.hourly_rate ?? null, shift_rate: p.shift_rate ?? null, standard_shift_hours: p.standard_shift_hours ?? null, monthly_salary: p.monthly_salary ?? null, created_by: me.id });
+      const { count, error: e1 } = await db.from("pay_rates").select("id", { count: "exact", head: true }).eq("employee_id", id);
+      if (e1) throw new ActionError(NEED_SQL_PAY);
+      // Lần đầu đổi lương: lưu mức cũ làm mốc để các ca trước ngày đổi vẫn tính mức cũ.
+      if (!count) await db.from("pay_rates").insert(row(cur, "2000-01-01"));
+      const { error: e2 } = await db.from("pay_rates").upsert(row(pay, eff), { onConflict: "employee_id,effective_from" });
+      if (e2) throw new ActionError("Không lưu được mức lương mới");
+      payNote = eff > todayVN() ? ` · lương mới áp dụng từ ${ddmm(eff)}` : eff < todayVN() ? ` · lương mới tính từ ${ddmm(eff)}` : "";
+    }
+    const applyNow = !changed || eff <= todayVN();
+    await db.from("employees").update({ full_name: name, phone, role, position_id: String(fd.get("position_id") || "") || null, hired_on: String(fd.get("hired_on") || "") || null, bank_name: String(fd.get("bank_name") || "") || null, bank_account: String(fd.get("bank_account") || "") || null, ...(applyNow ? pay : {}) }).eq("id", id);
     if (t.user_id) await db.auth.admin.updateUserById(t.user_id, { email: phoneToEmail(phone) });
-    await audit(me.id, "staff", `Sửa hồ sơ ${name}`, pay.shift_rate ? `Lương ca ${vnd(pay.shift_rate as number)}` : undefined);
-    return { redirect: `/nhan-vien/${id}?toast=${encodeURIComponent("Đã lưu thay đổi")}` };
+    const payText = pay.hourly_rate ? `${vnd(pay.hourly_rate as number)}/giờ` : pay.shift_rate ? `${vnd(pay.shift_rate as number)}/ca` : pay.monthly_salary ? `${vnd(pay.monthly_salary as number)}/tháng` : "";
+    await audit(me.id, "staff", `Sửa hồ sơ ${name}`, changed ? `Lương mới ${payText} từ ${ddmm(eff)}` : undefined);
+    return { redirect: `/nhan-vien/${id}?toast=${encodeURIComponent("Đã lưu thay đổi" + payNote)}` };
   });
 }
 
@@ -165,6 +186,7 @@ export async function notifyStaff(employeeId: string, title: string, body?: stri
   }, "Đã gửi nhắc nhở");
 }
 
+const NEED_SQL_PAY = "Database chưa được cập nhật: chạy file supabase/production/4-cap-nhat-12-2026.sql trong Supabase SQL Editor rồi thử lại";
 const NEED_SQL = "Database chưa được cập nhật: chạy file supabase/production/3-khoa-nhan-vien.sql trong Supabase SQL Editor rồi thử lại";
 
 /** Khoá tạm: chặn đăng nhập ngay (mọi lượt mở trang đều kiểm tra), giữ nguyên hồ sơ, lịch, lương. */
@@ -220,4 +242,13 @@ export async function deleteEmployee(id: string): Promise<ActionResult<{ redirec
     await audit(me.id, "staff", `Xoá tài khoản ${t.full_name}`, "Tài khoản tạo nhầm / chưa có dữ liệu");
     return { redirect: `/nhan-vien?toast=${encodeURIComponent(`Đã xoá ${t.full_name}`)}` };
   });
+}
+
+/** Công tắc Hoạt động ở danh sách nhân viên: tắt = tạm ngưng (khoá đăng nhập), bật = cho làm lại. */
+export async function setEmployeeActive(id: string, active: boolean): Promise<ActionResult> {
+  if (active) return unlockEmployee(id);
+  const fd = new FormData();
+  fd.set("id", id);
+  fd.set("preset", "Tạm ngưng");
+  return lockEmployee(null, fd);
 }

@@ -695,7 +695,7 @@ insert into branches (name, address, radius_m)
 select 'Ghiền Thái', null, 100 where not exists (select 1 from branches);
 
 insert into positions (name)
-select n from unnest(array['Quản lý ca','Bếp nướng','Phụ bếp','Phục vụ','Pha chế','Thu ngân']) n
+select n from unnest(array['Bếp','Pha chế','Phục vụ','Thu ngân','Quản lý ca']) n
 where not exists (select 1 from positions);
 
 insert into shift_templates (branch_id, name, start_time, end_time, unpaid_break_minutes, color)

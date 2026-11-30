@@ -14,6 +14,24 @@ export const metadata: Metadata = { title: "Quên mật khẩu" };
 export default async function ResetPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const q = await searchParams;
   const step = q.b ?? "sdt";
+  const smsOn = !!process.env.SMS_WEBHOOK_URL || process.env.OTP_DEV_MODE === "1";
+
+  if (step === "da-bao") {
+    return (
+      <main className="flex min-h-dvh flex-col">
+        <BrandBand variant="soft" height={170}><div className="h-[110px]" /></BrandBand>
+        <div className="mt-2 flex flex-1 flex-col items-center px-6 text-center">
+          <span className="inline-flex size-[84px] items-center justify-center rounded-full bg-yellow-soft">
+            <span className="inline-flex size-14 items-center justify-center rounded-full bg-yellow"><Icon name="send" size={26} /></span>
+          </span>
+          <h1 className="t-heading mt-4">Đã báo quản lý</h1>
+          <p className="t-body mt-2 text-ink-2">Quản lý quán sẽ cấp cho bạn một <b>mật khẩu tạm</b> (nhắn Zalo hoặc nói trực tiếp). Đăng nhập bằng mật khẩu tạm, app sẽ yêu cầu bạn đặt mật khẩu mới.</p>
+          <Note className="mt-4 text-left">Cần gấp? Gọi trực tiếp quản lý ca hoặc chủ quán.</Note>
+        </div>
+        <div className="px-4 pb-safe pt-4"><Link href="/dang-nhap" className={buttonClass("primary", "lg", true)}>Về trang đăng nhập</Link></div>
+      </main>
+    );
+  }
 
   if (step === "xong") {
     return (
@@ -21,7 +39,7 @@ export default async function ResetPage({ searchParams }: { searchParams: Promis
         <BrandBand variant="soft" height={170}>
           <div className="h-[110px]" />
         </BrandBand>
-        <div className="-mt-12 flex flex-1 flex-col items-center px-6 text-center">
+        <div className="mt-2 flex flex-1 flex-col items-center px-6 text-center">
           <span className="inline-flex size-[84px] items-center justify-center rounded-full bg-green-soft">
             <span className="inline-flex size-14 items-center justify-center rounded-full bg-green text-white"><Icon name="check" size={28} strokeWidth={2.4} /></span>
           </span>
@@ -85,12 +103,12 @@ export default async function ResetPage({ searchParams }: { searchParams: Promis
       <BrandBand variant="soft" height={170}>
         <TopBar back="/dang-nhap" title="" />
         <h1 className="t-heading">Quên mật khẩu?</h1>
-        <p className="t-body text-ink-2">Nhập số điện thoại đã đăng ký. Mã xác minh 6 số sẽ gửi qua SMS.</p>
+        <p className="t-body text-ink-2">{smsOn ? "Nhập số điện thoại đã đăng ký. Mã xác minh 6 số sẽ gửi qua SMS." : "Nhập số điện thoại đã đăng ký. App sẽ báo quản lý quán cấp mật khẩu tạm cho bạn."}</p>
       </BrandBand>
       <ActionForm action={requestOtp} className="mt-6 flex flex-col gap-4 px-4">
         <TextField name="phone" label="Số điện thoại" icon="phone" inputMode="tel" defaultValue={q.p} required />
-        <Note>Không nhận được mã? Liên hệ quản lý quán để đặt lại mật khẩu trực tiếp.</Note>
-        <Submit>Gửi mã xác minh</Submit>
+        {smsOn && <Note>Không nhận được mã? Liên hệ quản lý quán để đặt lại mật khẩu trực tiếp.</Note>}
+        <Submit>{smsOn ? "Gửi mã xác minh" : "Báo quản lý"}</Submit>
       </ActionForm>
     </main>
   );
