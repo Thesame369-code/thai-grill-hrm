@@ -59,16 +59,15 @@ async function main() {
     "branch",
   ) as any;
 
-  const posNames = ["Bếp nướng", "Phụ bếp", "Phục vụ", "Pha chế", "Thu ngân", "Quản lý ca"];
+  const posNames = ["Bếp", "Pha chế", "Phục vụ", "Thu ngân", "Quản lý ca"];
   const positions = must(await db.from("positions").insert(posNames.map((name) => ({ name }))).select(), "positions") as any[];
   const pos = (n: string) => positions.find((p) => p.name === n).id;
 
   const tpl = must(
     await db.from("shift_templates").insert([
-      { branch_id: branch.id, name: "Ca trưa", start_time: "10:00", end_time: "14:00", unpaid_break_minutes: 0, shift_rate: 140000, color: "#facc15" },
-      { branch_id: branch.id, name: "Ca full", start_time: "10:00", end_time: "22:00", unpaid_break_minutes: 60, color: "#facc15" },
-      { branch_id: branch.id, name: "Ca tối", start_time: "17:00", end_time: "23:00", unpaid_break_minutes: 0, color: "#dc2626" },
-      { branch_id: branch.id, name: "Ca khuya", start_time: "19:00", end_time: "00:30", unpaid_break_minutes: 0, color: "#171717" },
+      { branch_id: branch.id, name: "Ca sáng", start_time: "08:00", end_time: "15:00", unpaid_break_minutes: 0, color: "#facc15" },
+      { branch_id: branch.id, name: "Ca tối", start_time: "15:00", end_time: "22:00", unpaid_break_minutes: 0, color: "#dc2626" },
+      { branch_id: branch.id, name: "Ca lẻ", start_time: "17:30", end_time: "22:00", unpaid_break_minutes: 0, color: "#15803d" },
     ]).select(),
     "templates",
   ) as any[];
@@ -78,15 +77,15 @@ async function main() {
   const people: E[] = [
     { code: "CQ001", name: "Trần Minh Quân", phone: "0900000001", role: "owner", pay: { pay_type: "monthly", monthly_salary: 0 }, hired: "2024-01-01" },
     { code: "QL001", name: "Nguyễn Thu Hạnh", phone: "0901234500", role: "manager", pos: "Quản lý ca", pay: { pay_type: "monthly", monthly_salary: 12000000 }, hired: "2024-03-01" },
-    { code: "NV003", name: "Nguyễn Văn An", phone: "0901234503", role: "staff", pos: "Bếp nướng", pay: { pay_type: "per_shift", shift_rate: 280000, standard_shift_hours: 6 }, hired: "2025-03-02" },
-    { code: "NV004", name: "Trần Thị Cúc", phone: "0901234504", role: "staff", pos: "Phụ bếp", pay: { pay_type: "per_shift", shift_rate: 270000, standard_shift_hours: 6 }, hired: "2025-04-10" },
+    { code: "NV003", name: "Nguyễn Văn An", phone: "0901234503", role: "staff", pos: "Bếp", pay: { pay_type: "per_shift", shift_rate: 280000, standard_shift_hours: 6 }, hired: "2025-03-02" },
+    { code: "NV004", name: "Trần Thị Cúc", phone: "0901234504", role: "staff", pos: "Bếp", pay: { pay_type: "per_shift", shift_rate: 270000, standard_shift_hours: 6 }, hired: "2025-04-10" },
     { code: "NV005", name: "Lê Gia Huy", phone: "0901234505", role: "staff", pos: "Phục vụ", pay: { pay_type: "hourly", hourly_rate: 28000 }, hired: "2025-05-01" },
-    { code: "NV006", name: "Phạm Phú Cường", phone: "0901234506", role: "staff", pos: "Bếp nướng", pay: { pay_type: "per_shift", shift_rate: 290000, standard_shift_hours: 6 }, hired: "2025-01-15" },
+    { code: "NV006", name: "Phạm Phú Cường", phone: "0901234506", role: "staff", pos: "Bếp", pay: { pay_type: "per_shift", shift_rate: 290000, standard_shift_hours: 6 }, hired: "2025-01-15" },
     { code: "NV007", name: "Võ Lan Ngọc", phone: "0907112845", role: "staff", pos: "Phục vụ", pay: { pay_type: "hourly", hourly_rate: 27000 }, hired: "2025-06-01" },
     { code: "NV008", name: "Hồ Ngọc Hà", phone: "0901234508", role: "staff", pos: "Phục vụ", pay: { pay_type: "hourly", hourly_rate: 25000 }, hired: "2025-07-01" },
     { code: "NV009", name: "Châu Minh Phát", phone: "0901234509", role: "staff", pos: "Pha chế", pay: { pay_type: "hourly", hourly_rate: 26000 }, hired: "2025-08-01" },
     { code: "NV010", name: "Đặng Mai Khanh", phone: "0901234510", role: "staff", pos: "Phục vụ", pay: { pay_type: "hourly", hourly_rate: 25000 }, hired: "2025-09-01" },
-    { code: "NV011", name: "Bùi Đức Thịnh", phone: "0901234511", role: "staff", pos: "Phụ bếp", pay: { pay_type: "hourly", hourly_rate: 26000 }, hired: "2025-09-15" },
+    { code: "NV011", name: "Bùi Đức Thịnh", phone: "0901234511", role: "staff", pos: "Bếp", pay: { pay_type: "hourly", hourly_rate: 26000 }, hired: "2025-09-15" },
     { code: "NV012", name: "Lý Bảo Ngọc", phone: "0901234512", role: "staff", pos: "Thu ngân", pay: { pay_type: "hourly", hourly_rate: 27000 }, hired: "2025-10-01" },
     { code: "NV013", name: "Tạ Thanh Tâm", phone: "0901234513", role: "staff", pos: "Phục vụ", pay: { pay_type: "hourly", hourly_rate: 24000 }, hired: "2025-02-01", status: "inactive" },
   ];
@@ -126,17 +125,17 @@ async function main() {
 
   // ── Lịch: từ đầu tháng trước tới hết tuần sau. Mẫu theo thứ (T2..CN) ──
   const plan: Record<string, (string | null)[]> = {
-    QL001: ["Ca full", "Ca full", null, "Ca full", "Ca full", "Ca full", null],
+    QL001: ["Ca sáng", "Ca sáng", null, "Ca sáng", "Ca sáng", "Ca sáng", null],
     NV003: ["Ca tối", "Ca tối", "Ca tối", "Ca tối", "Ca tối", "Ca tối", null],
-    NV004: ["Ca tối", "Ca tối", null, "Ca trưa", "Ca tối", "Ca tối", "Ca tối"],
-    NV005: ["Ca tối", null, "Ca tối", "Ca tối", "Ca tối", "Ca khuya", "Ca tối"],
-    NV006: ["Ca tối", "Ca trưa", "Ca tối", null, "Ca tối", "Ca full", "Ca full"],
-    NV007: ["Ca khuya", "Ca khuya", null, "Ca khuya", "Ca khuya", "Ca tối", "Ca trưa"],
-    NV008: ["Ca trưa", "Ca trưa", "Ca trưa", null, "Ca trưa", "Ca trưa", null],
+    NV004: ["Ca tối", "Ca tối", null, "Ca sáng", "Ca tối", "Ca tối", "Ca tối"],
+    NV005: ["Ca tối", null, "Ca tối", "Ca tối", "Ca tối", "Ca lẻ", "Ca tối"],
+    NV006: ["Ca tối", "Ca sáng", "Ca tối", null, "Ca tối", "Ca sáng", "Ca sáng"],
+    NV007: ["Ca lẻ", "Ca lẻ", null, "Ca lẻ", "Ca lẻ", "Ca tối", "Ca sáng"],
+    NV008: ["Ca sáng", "Ca sáng", "Ca sáng", null, "Ca sáng", "Ca sáng", null],
     NV009: ["Ca tối", "Ca tối", "Ca tối", "Ca tối", null, "Ca tối", "Ca tối"],
-    NV010: [null, "Ca tối", "Ca tối", "Ca tối", "Ca khuya", "Ca tối", "Ca tối"],
-    NV011: ["Ca trưa", null, "Ca trưa", "Ca trưa", "Ca trưa", "Ca trưa", "Ca trưa"],
-    NV012: ["Ca full", "Ca full", "Ca full", null, "Ca full", "Ca full", null],
+    NV010: [null, "Ca tối", "Ca tối", "Ca tối", "Ca lẻ", "Ca tối", "Ca tối"],
+    NV011: ["Ca sáng", null, "Ca sáng", "Ca sáng", "Ca sáng", "Ca sáng", "Ca sáng"],
+    NV012: ["Ca sáng", "Ca sáng", "Ca sáng", null, "Ca sáng", "Ca sáng", null],
   };
   const prevMonth = monthPeriod(addDays(today.slice(0, 8) + "01", -1));
   const from = prevMonth.start;
@@ -256,21 +255,21 @@ async function main() {
   // Ca trống
   const sat = addDays(mondayOf(today), 5), sun = addDays(mondayOf(today), 6);
   await db.from("open_shifts").insert([
-    { branch_id: branch.id, shift_template_id: T["Ca tối"].id, position_id: pos("Bếp nướng"), work_date: sat, ...inst(sat, { startTime: "17:00", endTime: "23:00" }), reason: "Gia Huy nhường", posted_by: emp.QL001.id },
-    { branch_id: branch.id, shift_template_id: T["Ca khuya"].id, position_id: pos("Bếp nướng"), work_date: sun, ...inst(sun, { startTime: "19:00", endTime: "00:30" }), reason: "Thiếu 1 người", posted_by: emp.QL001.id },
-    { branch_id: branch.id, shift_template_id: T["Ca trưa"].id, position_id: pos("Phục vụ"), work_date: addDays(mondayOf(today), 7), ...inst(addDays(mondayOf(today), 7), { startTime: "10:00", endTime: "14:00" }), reason: "Thiếu 1 người", posted_by: emp.QL001.id },
+    { branch_id: branch.id, shift_template_id: T["Ca tối"].id, position_id: pos("Bếp"), work_date: sat, ...inst(sat, { startTime: "15:00", endTime: "22:00" }), reason: "Gia Huy nhường", posted_by: emp.QL001.id },
+    { branch_id: branch.id, shift_template_id: T["Ca lẻ"].id, position_id: pos("Bếp"), work_date: sun, ...inst(sun, { startTime: "17:30", endTime: "22:00" }), reason: "Thiếu 1 người", posted_by: emp.QL001.id },
+    { branch_id: branch.id, shift_template_id: T["Ca sáng"].id, position_id: pos("Phục vụ"), work_date: addDays(mondayOf(today), 7), ...inst(addDays(mondayOf(today), 7), { startTime: "08:00", endTime: "15:00" }), reason: "Thiếu 1 người", posted_by: emp.QL001.id },
   ]);
 
   // ── Việc ca ──
   const tasks = must(await db.from("tasks").insert([
-    { branch_id: branch.id, title: "Nhóm than, kiểm tra bếp nướng", phase: "open", due_time: "17:30", requires_photo: true, shift_template_ids: [T["Ca tối"].id], position_id: pos("Bếp nướng"), instructions: "1. Nhóm than trước 17:15.\n2. Kiểm tra vỉ, kẹp, quạt hút.", created_by: emp.QL001.id },
-    { branch_id: branch.id, title: "Sơ chế 5 kg ba chỉ, 3 kg mực", phase: "open", due_time: "17:30", shift_template_ids: [T["Ca tối"].id], position_id: pos("Bếp nướng"), created_by: emp.QL001.id },
-    { branch_id: branch.id, title: "Kiểm tra nhiệt độ tủ mát (≤ 5°C)", phase: "open", due_time: "17:30", requires_photo: true, shift_template_ids: [T["Ca tối"].id], position_id: pos("Bếp nướng"), created_by: emp.QL001.id },
-    { branch_id: branch.id, title: "Thay dầu chiên lúc 20:00", phase: "during", due_time: "20:00", shift_template_ids: [T["Ca tối"].id], position_id: pos("Bếp nướng"), created_by: emp.QL001.id },
-    { branch_id: branch.id, title: "Bổ sung nước chấm Thái", phase: "during", shift_template_ids: [T["Ca tối"].id], position_id: pos("Bếp nướng"), instructions: "Khi còn dưới 1/3 hũ.", created_by: emp.QL001.id },
-    { branch_id: branch.id, title: "Vệ sinh bếp nướng & khay than", phase: "close", due_time: "23:00", requires_photo: true, shift_template_ids: [T["Ca tối"].id], position_id: pos("Bếp nướng"), instructions: "1. Đổ than nguội vào thùng kim loại.\n2. Cạo sạch vỉ nướng, ngâm nước rửa 10 phút.\n3. Lau khô mặt bếp, không để dầu mỡ đọng.", created_by: emp.QL001.id },
-    { branch_id: branch.id, title: "Đổ rác, khoá gas", phase: "close", due_time: "23:00", requires_photo: true, shift_template_ids: [T["Ca tối"].id], position_id: pos("Bếp nướng"), created_by: emp.QL001.id },
-    { branch_id: branch.id, title: "Lau kính mặt tiền", phase: "during", due_time: "21:00", shift_template_ids: [T["Ca tối"].id, T["Ca khuya"].id], position_id: pos("Phục vụ"), created_by: emp.QL001.id },
+    { branch_id: branch.id, title: "Nhóm than, kiểm tra bếp", phase: "open", due_time: "15:30", requires_photo: true, shift_template_ids: [T["Ca tối"].id], position_id: pos("Bếp"), instructions: "1. Nhóm than trước 17:15.\n2. Kiểm tra vỉ, kẹp, quạt hút.", created_by: emp.QL001.id },
+    { branch_id: branch.id, title: "Sơ chế 5 kg ba chỉ, 3 kg mực", phase: "open", due_time: "15:30", shift_template_ids: [T["Ca tối"].id], position_id: pos("Bếp"), created_by: emp.QL001.id },
+    { branch_id: branch.id, title: "Kiểm tra nhiệt độ tủ mát (≤ 5°C)", phase: "open", due_time: "15:30", requires_photo: true, shift_template_ids: [T["Ca tối"].id], position_id: pos("Bếp"), created_by: emp.QL001.id },
+    { branch_id: branch.id, title: "Thay dầu chiên lúc 20:00", phase: "during", due_time: "20:00", shift_template_ids: [T["Ca tối"].id], position_id: pos("Bếp"), created_by: emp.QL001.id },
+    { branch_id: branch.id, title: "Bổ sung nước chấm Thái", phase: "during", shift_template_ids: [T["Ca tối"].id], position_id: pos("Bếp"), instructions: "Khi còn dưới 1/3 hũ.", created_by: emp.QL001.id },
+    { branch_id: branch.id, title: "Vệ sinh bếp & khay than", phase: "close", due_time: "22:00", requires_photo: true, shift_template_ids: [T["Ca tối"].id], position_id: pos("Bếp"), instructions: "1. Đổ than nguội vào thùng kim loại.\n2. Cạo sạch vỉ nướng, ngâm nước rửa 10 phút.\n3. Lau khô mặt bếp, không để dầu mỡ đọng.", created_by: emp.QL001.id },
+    { branch_id: branch.id, title: "Đổ rác, khoá gas", phase: "close", due_time: "22:00", requires_photo: true, shift_template_ids: [T["Ca tối"].id], position_id: pos("Bếp"), created_by: emp.QL001.id },
+    { branch_id: branch.id, title: "Lau kính mặt tiền", phase: "during", due_time: "21:00", shift_template_ids: [T["Ca tối"].id, T["Ca lẻ"].id], position_id: pos("Phục vụ"), created_by: emp.QL001.id },
   ]).select(), "tasks") as any[];
   const tk = (title: string) => tasks.find((t) => t.title.startsWith(title)).id;
   await db.from("task_logs").insert([
@@ -282,7 +281,7 @@ async function main() {
   // ── Thông báo ──
   await db.from("notifications").insert([
     { employee_id: emp.NV003.id, kind: "payslip", title: `Phiếu lương ${prevMonth.label} đã sẵn sàng`, body: `Xác nhận trước ngày ${payout.slice(8, 10)}/${payout.slice(5, 7)}`, link: "/phieu-luong", created_at: at(today, "08:00") },
-    { employee_id: emp.NV003.id, kind: "shift", title: "Ca trống: Ca khuya " + sun.slice(8, 10) + "/" + sun.slice(5, 7), body: "Bếp nướng · 19:00 – 00:30 · thiếu 1 người", link: "/ca-trong", created_at: at(today, "07:30") },
+    { employee_id: emp.NV003.id, kind: "shift", title: "Ca trống: Ca lẻ " + sun.slice(8, 10) + "/" + sun.slice(5, 7), body: "Bếp · 17:30 – 22:00 · thiếu 1 người", link: "/ca-trong", created_at: at(today, "07:30") },
     { employee_id: emp.NV003.id, kind: "attendance", title: `Bạn chưa chấm công ra ca ${d2.slice(8, 10)}/${d2.slice(5, 7)}`, body: "Gửi chấm công bù để không bị chặn chốt lương", link: "/cham-cong/lich-su", created_at: at(d2, "23:30"), read_at: at(d1, "08:00") },
     { employee_id: emp.NV003.id, kind: "swap", title: "Thị Cúc đồng ý đổi ca", body: "Đang chờ quản lý duyệt", link: "/doi-ca", created_at: at(today, "11:02"), read_at: at(today, "11:10") },
   ]);

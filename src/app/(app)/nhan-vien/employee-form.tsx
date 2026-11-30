@@ -12,13 +12,13 @@ export type EmpInit = { id?: string; full_name?: string; phone?: string; positio
 
 export function EmployeeForm({ init = {}, positions, isOwner, today }: { init?: EmpInit; positions: { id: string; name: string }[]; isOwner: boolean; today: string }) {
   const sortedPos = [...positions].sort(byPosition((p) => p.name));
-  const [payType, setPayType] = useState(init.pay_type ?? "per_shift");
+  const [payType, setPayType] = useState(init.pay_type ?? "hourly"); // quán chủ yếu trả theo giờ
   const [rate, setRate] = useState(String(init.shift_rate ?? ""));
   const [hours, setHours] = useState(String(init.standard_shift_hours ?? 6));
   const [created, setCreated] = useState<{ id: string; password: string; name: string; phone: string } | null>(null);
   const editing = !!init.id;
   const perHour = Number(rate.replace(/\D/g, "")) / (Number(hours.replace(",", ".")) || 6);
-  const types = [["per_shift", "Theo ca"], ["hourly", "Theo giờ"], ...(isOwner ? [["monthly", "Theo tháng"]] : [])];
+  const types = [["hourly", "Theo giờ"], ["per_shift", "Theo ca"], ...(isOwner ? [["monthly", "Theo tháng"]] : [])];
   return (
     <>
       <ActionForm action={editing ? updateEmployee : createEmployee} onDone={(r) => { if (!editing && r.ok) setCreated(r.data); }} className="flex flex-col gap-3">

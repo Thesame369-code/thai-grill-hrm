@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { BrandBand, Page, TopBar } from "@/components/shell";
-import { Avatar, ButtonLink, Card, cx, EmptyState, LinkTabs, Pill } from "@/components/ui";
+import { Avatar, ButtonLink, Card, cx, EmptyState, LinkTabs } from "@/components/ui";
 import { Icon } from "@/components/icons";
 import { approveOT, decideMissedPunch, rejectOT, reviewSelfie } from "@/lib/actions/review";
-import { ddmm, hhmm, minutesLabel, shortName, stamp } from "@/lib/format";
+import { ddmm, hhmm, minutesLabel, stamp } from "@/lib/format";
 import { addDays, todayVN, weekdayLong } from "@/lib/schedule";
 import { requireMe } from "@/lib/server/auth";
 import { getBranch } from "@/lib/server/domain";

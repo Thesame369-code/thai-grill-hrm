@@ -7,6 +7,8 @@ import { firstName, greeting, hhmm, minutesLabel, shortName } from "@/lib/format
 import { requireMe } from "@/lib/server/auth";
 import { pendingCounts, todayBoard, type BoardRow } from "@/lib/server/manager-data";
 import { unreadCount } from "@/lib/server/queries";
+import { todayTaskSummary } from "@/lib/server/tasks-data";
+import { todayVN } from "@/lib/schedule";
 
 export const metadata: Metadata = { title: "Quản lý" };
 
@@ -15,21 +17,21 @@ const STATE: Record<BoardRow["state"], { label: string; tone: Tone }> = {
   upcoming: { label: "Sắp vào", tone: "neutral" }, done: { label: "Đã ra ca", tone: "neutral" }, absent: { label: "Vắng", tone: "negative" },
 };
 
-function Tile({ href, icon, label, count, sub }: { href: string; icon: IconName; label: string; count: number; sub: string }) {
+function Tile({ href, icon, label, count, sub, idle }: { href: string; icon: IconName; label: string; count: number; sub: string; idle?: string }) {
   return (
     <Link href={href} className={cx("flex flex-col gap-2 rounded-[24px] p-4 shadow-[var(--shadow-low)]", count ? "bg-surface" : "bg-surface/70")}>
       <div className="flex items-center justify-between">
         <span className={cx("inline-flex size-10 items-center justify-center rounded-full", count ? "bg-yellow" : "bg-subtle")}><Icon name={icon} size={19} /></span>
         {count > 0 && <span className="t-title-sm inline-flex min-w-7 items-center justify-center rounded-full bg-red px-2 py-0.5 text-white tabular">{count}</span>}
       </div>
-      <div><p className="t-title-sm">{label}</p><p className="t-caption text-ink-2">{count ? sub : "Không có gì chờ"}</p></div>
+      <div><p className="t-title-sm">{label}</p><p className="t-caption text-ink-2">{count ? sub : idle ?? "Không có gì chờ"}</p></div>
     </Link>
   );
 }
 
 export default async function ManagerHome() {
   const me = await requireMe(["owner", "manager"]);
-  const [p, board, unread] = await Promise.all([pendingCounts(me.branchId), todayBoard(me.branchId), unreadCount(me.id)]);
+  const [p, board, unread, tasks] = await Promise.all([pendingCounts(me.branchId), todayBoard(me.branchId), unreadCount(me.id), todayTaskSummary(me.branchId, todayVN())]);
   const on = board.filter((b) => b.state === "working" || b.state === "late").length;
   const problems = board.filter((b) => b.state === "not_in" || b.state === "absent" || b.state === "late");
   const owner = me.role === "owner";
@@ -54,7 +56,7 @@ export default async function ManagerHome() {
             <Tile href="/quan-ly/duyet-cong" icon="clock" label="Duyệt công" count={p.attendance} sub={[p.ot && `${p.ot} tăng ca`, p.missed && `${p.missed} bù`, p.selfie && `${p.selfie} selfie`].filter(Boolean).join(" · ")} />
             <Tile href="/quan-ly/don-tu" icon="leave" label="Đơn từ" count={p.requests} sub={[p.leave && `${p.leave} nghỉ`, p.swap && `${p.swap} đổi ca`].filter(Boolean).join(" · ")} />
             <Tile href="/lich?v=duyet" icon="calendar" label="Ca trống" count={p.open} sub={`${p.open} ca chưa có người`} />
-            {owner ? <Tile href="/chu-quan/khieu-nai" icon="money" label="Khiếu nại lương" count={p.disputes} sub={`${p.disputes} phiếu cần xem`} /> : <Tile href="/quan-ly/viec-ca" icon="task" label="Việc ca" count={0} sub="" />}
+            {owner ? <Tile href="/chu-quan/khieu-nai" icon="money" label="Khiếu nại lương" count={p.disputes} sub={`${p.disputes} phiếu cần xem`} /> : <Tile href="/quan-ly/viec-ca" icon="task" label="Việc ca" count={tasks.overdue} sub={`${tasks.overdue} việc quá hạn · ${tasks.done}/${tasks.total} xong`} idle={tasks.total ? `${tasks.done}/${tasks.total} việc đã xong` : "Chưa giao việc hôm nay"} />}
           </div>
         </section>
 

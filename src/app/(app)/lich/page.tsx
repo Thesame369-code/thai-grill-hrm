@@ -5,7 +5,7 @@ import { BrandBand, Page, PageTitle } from "@/components/shell";
 import { ActionButton } from "@/components/client";
 import { Avatar, ButtonLink, cx, EmptyState, FilterChips, SectionTitle } from "@/components/ui";
 import { decideRegistered, notifyWeek } from "@/lib/actions/schedule";
-import { ddmm, ddmmyyyy, hhmm, shortName } from "@/lib/format";
+import { ddmm, ddmmyyyy, hhmm } from "@/lib/format";
 import { addDays, mondayOf, todayVN, weekDays, weekdayLong, weekdayShort } from "@/lib/schedule";
 import { isManager, requireMe } from "@/lib/server/auth";
 import { previewCopyWeek } from "@/lib/server/schedule-data";

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Icon, type IconName } from "@/components/icons";
 import { BrandBand, Page, RoundIconLink } from "@/components/shell";
 import { Avatar, ButtonLink, cx, LogoBadge, Pill, Ring, SectionTitle, SeeAll } from "@/components/ui";
-import { firstName, greeting, hhmm, minutesLong, shortName, vnd } from "@/lib/format";
+import { greeting, hhmm, minutesLong, shortName, vnd } from "@/lib/format";
 import { requireMe } from "@/lib/server/auth";
 import { currentShift, pickTeam, shiftName, teamDays, unreadCount } from "@/lib/server/queries";
 import { admin } from "@/lib/supabase/admin";
@@ -86,7 +86,7 @@ export default async function TodayPage() {
                   <p className="t-title-sm truncate">{shortName(t.name)}</p>
                   <p className="t-caption truncate text-ink-2">{t.position ?? "—"}</p>
                 </div>
-                <span className="t-title-xs inline-flex items-center gap-1 rounded-full bg-subtle px-2 py-1"><Icon name="clock" size={12} />{hhmm(t.starts_at)}–{hhmm(t.ends_at)}</span>
+                <span className="t-title-xs inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-subtle px-2 py-1 tabular"><Icon name="clock" size={11} className="shrink-0" />{hhmm(t.starts_at)}–{hhmm(t.ends_at)}</span>
               </div>
             ))}
           </div>

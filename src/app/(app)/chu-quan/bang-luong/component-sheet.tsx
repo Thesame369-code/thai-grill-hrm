@@ -4,7 +4,7 @@ import { ChoiceChips } from "@/components/ui";
 
 export function ComponentSheet({ periodId, employeeId, name, comps, add, remove }: { periodId: string; employeeId: string; name: string; comps: { id: string; kind: string; label: string; amount: number }[]; add: (s: unknown, fd: FormData) => Promise<Result>; remove: (id: string) => Promise<Result> }) {
   return (
-    <SheetButton label="+ Phụ cấp / thưởng / phạt" variant="ghost" size="sm" full={false} className="!px-0 !h-auto text-yellow-ink" title={`Khoản thêm cho ${name}`} sub="Áp dụng cho kỳ lương này">
+    <SheetButton label="+ Khoản" variant="ghost" size="sm" full={false} className="!h-auto !min-h-0 rounded-full border-[1.5px] border-dashed border-line !px-2.5 !py-0.5 text-[12px] text-ink-2" title={`Khoản thêm cho ${name}`} sub="Áp dụng cho kỳ lương này">
       {(close) => (
         <div className="flex flex-col gap-4">
           {comps.length > 0 && (

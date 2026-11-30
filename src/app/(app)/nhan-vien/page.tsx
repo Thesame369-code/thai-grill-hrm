@@ -76,8 +76,8 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Pr
                   <>
                     <Avatar name={e.full_name} size={42} tone={e.status !== "active" || e.locked_at ? "soft" : "red"} />
                     <span className="min-w-0 flex-1">
-                      <span className="t-title-sm flex items-center gap-1.5">{e.full_name}{e.role !== "staff" && <Pill tone="dark" dot>{e.role === "owner" ? "Chủ quán" : "Quản lý"}</Pill>}</span>
-                      <span className="t-caption block truncate text-ink-2">{e.code} · {formatPhone(e.phone)}</span>
+                      <span className="t-title-sm block truncate">{e.full_name}</span>
+                      <span className="t-caption flex items-center gap-1.5 truncate text-ink-2">{e.role !== "staff" && <span className="t-title-xs shrink-0 rounded-full bg-inverted px-1.5 py-px text-[10px] text-white">{e.role === "owner" ? "Chủ quán" : "Quản lý"}</span>}<span className="truncate">{e.code} · {formatPhone(e.phone)}</span></span>
                     </span>
                   </>
                 );

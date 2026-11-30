@@ -60,8 +60,8 @@ export default async function MissedPunch({ searchParams }: { searchParams: Prom
           <input type="hidden" name="kind" value={kind} />
           <div className="rounded-[28px] bg-surface p-4 shadow-[var(--shadow-low)]">
             <div className="grid grid-cols-2 gap-3 text-center">
-              <div className="rounded-[20px] bg-subtle p-3"><p className="t-caption text-ink-2">Giờ vào</p><p className="t-heading tabular">{att?.check_in ? hhmm(att.check_in) : "--:--"}</p><p className="t-caption text-ink-2">{att?.check_in ? "Đã chấm" : "Thiếu"}</p></div>
-              <div className="rounded-[20px] bg-subtle p-3"><p className="t-caption text-ink-2">Giờ ra</p><p className="t-heading tabular text-red">--:--</p><p className="t-caption text-ink-2">Thiếu</p></div>
+              <div className={`rounded-[20px] p-3 ${kind === "check_in" ? "bg-red-soft ring-[1.5px] ring-red/30" : "bg-subtle"}`}><p className="t-caption text-ink-2">Giờ vào</p><p className={`t-heading tabular ${kind === "check_in" ? "text-red" : ""}`}>{att?.check_in ? hhmm(att.check_in) : "--:--"}</p><p className="t-caption text-ink-2">{att?.check_in ? "Đã chấm" : "Cần bù"}</p></div>
+              <div className={`rounded-[20px] p-3 ${kind === "check_out" ? "bg-red-soft ring-[1.5px] ring-red/30" : "bg-subtle"}`}><p className="t-caption text-ink-2">Giờ ra</p><p className={`t-heading tabular ${kind === "check_out" ? "text-red" : "text-ink-3"}`}>--:--</p><p className="t-caption text-ink-2">{kind === "check_out" ? "Cần bù" : "Sau khi bù giờ vào"}</p></div>
             </div>
             <p className="t-caption mt-3 text-center text-ink-2">Lịch ca: <span className="tabular">{hhmm(shift.starts_at)} – {hhmm(shift.ends_at)}</span></p>
           </div>

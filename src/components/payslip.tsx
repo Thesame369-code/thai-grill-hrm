@@ -82,9 +82,13 @@ function Section({ title, total, totalTone, rows }: { title: string; total: stri
 
 export function PayBreakdown({ v, highlightOt }: { v: PayslipView; highlightOt?: ReactNode }) {
   const hourly = v.payType === "per_shift" && v.shiftRate ? Math.round(v.shiftRate / v.standardShiftHours) : v.payType === "monthly" && v.monthlySalary ? Math.round(v.monthlySalary / 26 / 8) : v.hourlyRate ?? 0;
+  // Đơn giá giờ thực tế từ từng ca (có thể nhiều mức khi đổi lương giữa kỳ)
+  const rates = [...new Set(v.lines.map((l) => l.hourlyRate).filter(Boolean))];
+  const rateText = rates.length > 1 ? `${rates.length} mức lương` : `${vnd(rates[0] ?? hourly)}/giờ`;
+  const hours = minutesLabel(v.totalRegularMinutes + v.lateMinutes);
   const baseLabel =
-    v.payType === "per_shift" ? { label: "Lương ca", sub: `${v.workedShifts} ca × ${vnd(v.shiftRate)}` }
-    : v.payType === "hourly" ? { label: "Lương giờ", sub: `${minutesLabel(v.totalRegularMinutes + v.lateMinutes)} × ${vnd(v.hourlyRate)}` }
+    v.payType === "per_shift" ? { label: "Lương ca", sub: `${v.workedShifts} ca · ${hours} × ${rateText}` }
+    : v.payType === "hourly" ? { label: "Lương giờ", sub: `${hours} × ${rateText}` }
     : { label: "Lương tháng", sub: `${vnd(v.monthlySalary)} / 26 ngày công` };
   const income = [
     { ...baseLabel, amount: vnd(v.scheduledBasePay) },
