@@ -114,7 +114,7 @@ function AddSheet({ open, onClose, tpl, date, emps, week, leaves, onPick, pendin
   );
 }
 
-export function CopyWeekButton({ from, to, preview }: { from: string; to: string; preview: { total: number; create: number; skipLeave: number; existing: number } }) {
+export function CopyWeekButton({ from, to, preview }: { from: string; to: string; preview: { total: number; create: number; skipLeave: number; skipExisting: number; existing: number } }) {
   const [open, setOpen] = useState(false);
   const [notifyStaff, setNotify] = useState(true);
   const [pending, start] = useTransition();
@@ -131,9 +131,9 @@ export function CopyWeekButton({ from, to, preview }: { from: string; to: string
         <div className="mt-3 rounded-[24px] bg-surface px-4 shadow-[var(--shadow-low)]">
           <div className="flex justify-between border-b border-line-soft py-3"><span className="t-body text-ink-2">Ca sẽ tạo</span><b className="t-title-sm">{preview.create} ca</b></div>
           <div className="flex justify-between border-b border-line-soft py-3"><span className="t-body text-ink-2">Bỏ qua do nghỉ phép đã duyệt</span><b className="t-title-sm text-amber">{preview.skipLeave} ca</b></div>
-          <div className="flex justify-between py-3"><span className="t-body text-ink-2">Tuần đích đã có lịch</span><b className={cx("t-title-sm", preview.existing && "text-red")}>{preview.existing} ca</b></div>
+          <div className="flex justify-between py-3"><span className="t-body text-ink-2">Bỏ qua vì người đó đã có ca ngày đó</span><b className={cx("t-title-sm", preview.skipExisting && "text-ink-2")}>{preview.skipExisting} ca</b></div>
         </div>
-        {preview.existing > 0 && <p className="t-caption mt-2 text-amber">Ca bị trùng với lịch đã có sẽ tự bỏ qua, không ghi đè.</p>}
+        {preview.create === 0 ? <p className="t-caption mt-2 text-ink-2">Tuần sau đã xếp đủ — không có ca mới để copy. Sửa từng ô ở chế độ Cả tuần nếu cần.</p> : preview.existing > 0 && <p className="t-caption mt-2 text-amber">Tuần sau đã có {preview.existing} ca; lịch đã có được giữ nguyên, không ghi đè.</p>}
         <label className="mt-3 flex items-center gap-3 py-2">
           <span className="t-body flex-1">Gửi thông báo lịch mới cho nhân viên</span>
           <input type="checkbox" className="peer sr-only" checked={notifyStaff} onChange={(e) => setNotify(e.target.checked)} />
@@ -150,7 +150,7 @@ export function CopyWeekButton({ from, to, preview }: { from: string; to: string
             router.push(`/lich?w=${to}`);
           })}
         >
-          {pending ? "Đang copy…" : `Copy ${preview.create} ca`}
+          {pending ? "Đang copy…" : preview.create ? `Copy ${preview.create} ca` : "Không có ca mới để copy"}
         </button>
       </Sheet>
     </>

@@ -24,16 +24,19 @@ export async function previewCopyWeek(fromMonday: string, toMonday: string, bran
   const db = admin();
   const [{ data: src }, { data: dst }, { data: leaves }] = await Promise.all([
     db.from("schedules").select("employee_id, shift_template_id, work_date").eq("branch_id", branchId).eq("status", "approved").gte("work_date", fromMonday).lte("work_date", addDays(fromMonday, 6)),
-    db.from("schedules").select("id").eq("branch_id", branchId).neq("status", "cancelled").gte("work_date", toMonday).lte("work_date", addDays(toMonday, 6)),
+    db.from("schedules").select("employee_id, work_date").eq("branch_id", branchId).neq("status", "cancelled").gte("work_date", toMonday).lte("work_date", addDays(toMonday, 6)),
     db.from("leave_requests").select("employee_id, from_date, to_date").eq("status", "approved").lte("from_date", addDays(toMonday, 6)).gte("to_date", toMonday),
   ]);
   const shift = (d: string) => addDays(d, Math.round((Date.parse(toMonday) - Date.parse(fromMonday)) / 86400000));
-  let skipLeave = 0;
+  // Người đã có ca ở ngày đích → copy sẽ bỏ qua (không ghi đè)
+  const taken = new Set((dst ?? []).map((x) => `${x.employee_id}:${x.work_date}`));
+  let skipLeave = 0, skipExisting = 0;
   for (const s of src ?? []) {
     const d = shift(s.work_date);
     if ((leaves ?? []).some((l) => l.employee_id === s.employee_id && l.from_date <= d && l.to_date >= d)) skipLeave++;
+    else if (taken.has(`${s.employee_id}:${d}`)) skipExisting++;
   }
-  return { total: (src ?? []).length, create: (src ?? []).length - skipLeave, skipLeave, existing: (dst ?? []).length };
+  return { total: (src ?? []).length, create: (src ?? []).length - skipLeave - skipExisting, skipLeave, skipExisting, existing: (dst ?? []).length };
 }
 
 
