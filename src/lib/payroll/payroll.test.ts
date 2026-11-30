@@ -221,3 +221,29 @@ describe("computePayslip — giờ chuẩn ca, lương tháng, khấu trừ tr�
     expect(p.overtimePay).toBe(64_904);
   });
 });
+
+describe("computePayslip — đổi mức lương giữa kỳ theo ngày hiệu lực", () => {
+  it("thử việc 22k/giờ, từ ngày đổi lên 25k: mỗi ca tính đúng mức của ngày đó", () => {
+    const a = computeAttendance(eveningShift()); // 6h, có 1h đêm
+    const p = computePayslip({ payType: "hourly", hourlyRate: 25_000 }, [
+      line({ date: "2026-11-28", attendance: a, pay: { payType: "hourly", hourlyRate: 22_000 } }),
+      line({ date: "2026-12-01", attendance: a, pay: { payType: "hourly", hourlyRate: 25_000 } }),
+    ]);
+    expect(p.lines[0].hourlyRate).toBe(22_000);
+    expect(p.lines[1].hourlyRate).toBe(25_000);
+    expect(p.basePay).toBe(22_000 * 6 + 25_000 * 6);
+    expect(p.nightPay).toBe(Math.round(22_000 * 0.3) + Math.round(25_000 * 0.3));
+  });
+
+  it("không có lịch sử → dùng mức hiện tại của nhân viên", () => {
+    const a = computeAttendance(eveningShift());
+    const p = computePayslip({ payType: "hourly", hourlyRate: 25_000 }, [line({ attendance: a })]);
+    expect(p.basePay).toBe(150_000);
+  });
+
+  it("lương tháng không bị ghi đè theo ca", () => {
+    const a = computeAttendance(eveningShift());
+    const p = computePayslip({ payType: "monthly", monthlySalary: 7_800_000 }, [line({ attendance: a, pay: { payType: "hourly", hourlyRate: 99_000 } })]);
+    expect(p.lines[0].hourlyRate).toBe(37_500); // 7.8tr ÷ 26 ÷ 8
+  });
+});

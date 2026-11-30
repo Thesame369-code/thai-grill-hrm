@@ -32,8 +32,8 @@ async function main() {
   // 2) Vị trí
   const { count: posCount } = await db.from("positions").select("id", { count: "exact", head: true });
   if (!posCount) {
-    await db.from("positions").insert(["Quản lý ca", "Bếp nướng", "Phụ bếp", "Phục vụ", "Pha chế", "Thu ngân"].map((n) => ({ name: n })));
-    console.log("✓ Tạo 6 vị trí");
+    await db.from("positions").insert(["Bếp", "Pha chế", "Phục vụ", "Thu ngân", "Quản lý ca"].map((n) => ({ name: n })));
+    console.log("✓ Tạo 5 vị trí");
   }
 
   // 3) Ca mẫu (sửa được trong app › Ca mẫu)

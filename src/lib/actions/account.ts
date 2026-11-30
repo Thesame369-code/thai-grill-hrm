@@ -6,6 +6,10 @@ import { authClient } from "@/lib/supabase/server";
 import { admin } from "@/lib/supabase/admin";
 import { normalizePhone, phoneToEmail } from "@/lib/phone";
 import { actor, ActionError, run, type ActionResult } from "@/lib/server/auth";
+import { managersOf, notify } from "@/lib/server/domain";
+
+/** Có kênh gửi mã OTP không (SMS webhook, hoặc chế độ thử hiện mã trên màn hình). */
+const smsEnabled = () => !!process.env.SMS_WEBHOOK_URL || process.env.OTP_DEV_MODE === "1";
 
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 const resetToken = (id: string) => hash(`${id}:${process.env.SUPABASE_SERVICE_ROLE_KEY}`);
@@ -42,7 +46,20 @@ export async function requestOtp(_: unknown, fd: FormData): Promise<ActionResult
     const phone = normalizePhone(String(fd.get("phone") ?? ""));
     if (!phone) throw new ActionError("Số điện thoại chưa đúng");
     const db = admin();
-    const { data: emp } = await db.from("employees").select("id, status").eq("phone", phone).maybeSingle();
+    const { data: emp } = await db.from("employees").select("id, status, full_name, employee_branches(branch_id)").eq("phone", phone).maybeSingle();
+    // Chưa có SMS: báo quản lý trong app để họ đặt lại mật khẩu tạm (không tiết lộ SĐT có tồn tại hay không).
+    if (!smsEnabled()) {
+      if (emp && emp.status === "active") {
+        const since = new Date(Date.now() - 15 * 60000).toISOString();
+        const { count } = await db.from("password_resets").select("id", { count: "exact", head: true }).eq("employee_id", emp.id).gte("created_at", since);
+        if (!count) {
+          await db.from("password_resets").insert({ employee_id: emp.id, code_hash: hash(String(randomInt(0, 1e9))), expires_at: new Date().toISOString() });
+          const branchId = (emp as any).employee_branches?.[0]?.branch_id;
+          if (branchId) await notify(await managersOf(branchId), { kind: "system", title: `${emp.full_name} quên mật khẩu`, body: "Mở hồ sơ → Đặt lại mật khẩu rồi gửi mật khẩu tạm cho bạn ấy", link: `/nhan-vien/${emp.id}` });
+        }
+      }
+      return { redirect: "/quen-mat-khau?b=da-bao" };
+    }
     let devCode: string | undefined;
     if (emp && emp.status === "active") {
       // Giới hạn: tối đa 3 mã / 15 phút

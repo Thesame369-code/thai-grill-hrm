@@ -59,6 +59,8 @@ export interface ShiftLine {
   shiftCoefficient?: number;
   /** Giá ca riêng cho ca này (per_shift). */
   shiftRate?: number;
+  /** Mức lương có hiệu lực vào ngày của ca (khi lương đổi giữa kỳ). Không có → dùng mức của nhân viên. */
+  pay?: Pick<EmployeePay, "payType" | "hourlyRate" | "shiftRate" | "standardShiftHours">;
   attendance: AttendanceResult;
 }
 
@@ -121,7 +123,9 @@ function money(x: number): number {
   return Math.round(x);
 }
 
-function hourlyRateFor(emp: EmployeePay, line: ShiftLine): number {
+function hourlyRateFor(base: EmployeePay, line: ShiftLine): number {
+  // Lương giờ / lương ca được phép đổi giữa kỳ theo ngày hiệu lực; lương tháng tính theo mức của cả kỳ.
+  const emp: EmployeePay = line.pay && base.payType !== "monthly" && line.pay.payType !== "monthly" ? { ...base, ...line.pay } : base;
   const coef = line.shiftCoefficient ?? 1;
   if (emp.payType === "hourly") {
     if (emp.hourlyRate == null) throw new Error("Nhân viên lương giờ thiếu hourlyRate");
