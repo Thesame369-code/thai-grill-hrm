@@ -159,7 +159,7 @@ export function CheckinFlow(props: FlowProps) {
           {otCounted > 0 && <KV label="Tăng ca được tính" last><span className="inline-flex items-center gap-2">{minutesLong(otCounted)} <Pill tone="info" dot>Chờ duyệt</Pill></span></KV>}
         </div>
         <div className="mt-4 flex flex-col gap-3">
-          {earlyLeave > p.branch.lateGrace && <Note tone="amber" title={`Bạn đang về sớm ${minutesLong(earlyLeave)}`}>Thời gian về sớm sẽ bị trừ công. Nếu quản lý cho về sớm, hãy báo để được xác nhận.</Note>}
+          {earlyLeave > p.branch.lateGrace && <Note tone="amber" title={`Bạn đang về sớm ${minutesLong(earlyLeave)}`}>Vẫn chấm ra được. Lương tính theo giờ làm thực tế (về sớm ≤ {p.branch.lateGrace} phút vẫn tính đủ ca).</Note>}
           {stay > 0 && <Note>Tăng ca chỉ được tính lương khi quản lý duyệt. Tối thiểu {p.branch.otMin} phút, làm tròn xuống theo mỗi {p.branch.otRounding} phút.</Note>}
           {otCounted > 0 && (
             <>
