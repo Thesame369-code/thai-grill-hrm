@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { BrandBand, Page, TopBar } from "@/components/shell";
 import { Avatar, ButtonLink, Card, cx, EmptyState, LinkTabs } from "@/components/ui";
@@ -109,7 +110,7 @@ export default async function ReviewAttendance({ searchParams }: { searchParams:
   return (
     <Page nav={{ role: me.role }}>
       <BrandBand variant="soft" height={150}>
-        <TopBar back="/quan-ly" title="Duyệt công" sub={allDone ? "Đã xử lý hết" : `${p.attendance} mục chờ duyệt`} />
+        <TopBar back="/quan-ly" title="Duyệt công" sub={allDone ? "Đã xử lý hết" : `${p.attendance} mục chờ duyệt`} right={<Link href="/quan-ly/cham-cong-ho" className="t-title-xs inline-flex h-10 items-center rounded-full bg-surface px-3 shadow-[var(--shadow-low)]">Chấm hộ</Link>} />
         <div className="mt-3"><LinkTabs tabs={tabs} active={tab} /></div>
       </BrandBand>
       <div className="flex flex-col gap-3 px-4 pb-[120px] pt-4">

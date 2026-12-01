@@ -71,7 +71,12 @@ export default async function ManagerHome() {
                   <p className="t-title-sm truncate">{shortName(b.name)} <span className="font-normal text-ink-2">· {b.position}</span></p>
                   <p className="t-caption tabular text-ink-2">{b.shift} {hhmm(b.startsAt)}–{hhmm(b.endsAt)}{b.checkIn ? ` · vào ${hhmm(b.checkIn)}` : ""}{b.late ? ` · muộn ${minutesLabel(b.late)}` : ""}</p>
                 </div>
-                {b.state === "not_in" && b.phone ? <a href={`tel:${b.phone}`} aria-label={`Gọi ${b.name}`} className="inline-flex size-9 items-center justify-center rounded-full bg-red-soft text-red"><Icon name="phone" size={16} /></a> : <Pill tone={STATE[b.state].tone} dot>{STATE[b.state].label}</Pill>}
+                {b.state === "not_in" || b.state === "absent" ? (
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    <Link href={`/quan-ly/cham-cong-ho?nv=${b.employeeId}&d=${todayVN()}`} className="t-title-xs rounded-full bg-yellow px-3 py-2">Chấm hộ</Link>
+                    {b.phone && <a href={`tel:${b.phone}`} aria-label={`Gọi ${b.name}`} className="inline-flex size-9 items-center justify-center rounded-full bg-red-soft text-red"><Icon name="phone" size={16} /></a>}
+                  </span>
+                ) : <Pill tone={STATE[b.state].tone} dot>{STATE[b.state].label}</Pill>}
               </div>
             ))}
           </div>
@@ -81,7 +86,7 @@ export default async function ManagerHome() {
           <SectionTitle>Lối tắt</SectionTitle>
           <div className="mt-3 grid grid-cols-4 gap-2">
             {([
-              ["/lich", "calendar", "Xếp lịch"], ["/nhan-vien", "users", "Nhân viên"], ["/quan-ly/viec-ca", "task", "Việc ca"], ["/ca-mau", "clock", "Ca mẫu"],
+              ["/quan-ly/cham-cong-ho", "scan", "Chấm hộ"], ["/lich", "calendar", "Xếp lịch"], ["/nhan-vien", "users", "Nhân viên"], ["/quan-ly/viec-ca", "task", "Việc ca"],
               ...(owner ? [["/chu-quan/chot-luong", "wallet", "Chốt lương"], ["/chu-quan/bao-cao", "chart", "Báo cáo"], ["/chu-quan/cai-dat/vi-tri", "settings", "Cài đặt"], ["/chu-quan/nhat-ky", "history", "Nhật ký"]] : []),
             ] as [string, IconName, string][]).map(([href, icon, label]) => (
               <Link key={href} href={href} className="flex flex-col items-center gap-1.5 rounded-[20px] bg-surface py-3 shadow-[var(--shadow-low)]">
