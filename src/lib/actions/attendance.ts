@@ -74,7 +74,7 @@ export async function checkIn(input: { scheduleId: string; pos: Pos; photo?: str
     const row = {
       employee_id: me.id, branch_id: s.branch_id, schedule_id: s.id, check_in: at, method: "gps_selfie",
       check_in_photo: photoPath, check_in_lat: pos.lat, check_in_lng: pos.lng, check_in_distance_m: geo.distance,
-      check_in_accuracy_m: Math.round(pos.accuracy), late_minutes: late, late_reason: late > branch.late_grace_minutes ? input.lateReason?.trim() : null,
+      check_in_accuracy_m: Math.round(pos.accuracy), late_minutes: late > branch.late_grace_minutes ? late : 0, late_reason: late > branch.late_grace_minutes ? input.lateReason?.trim() : null,
       device: input.device?.slice(0, 80) ?? null, status: "pending",
     };
     if (existing) await db.from("attendance").update(row).eq("id", existing.id);
