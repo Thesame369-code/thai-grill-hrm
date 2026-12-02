@@ -43,6 +43,8 @@ export interface ShiftInput {
   checkOut: Date | null;
   /** Tăng ca chỉ được tính khi quản lý đã duyệt. */
   overtimeApproved?: boolean;
+  /** Các lần chấm ra rồi vào lại giữa chừng — khoảng vắng mặt không tính công. */
+  away?: { from: Date; to: Date }[];
 }
 
 export type AttendanceStatus = "ok" | "absent" | "missing_checkout";
@@ -67,6 +69,13 @@ export interface AttendanceResult {
 
 function minutesBetween(a: number, b: number): number {
   return Math.max(0, Math.floor((b - a) / MIN));
+}
+
+/** Số phút vắng mặt (ra ngoài rồi vào lại) rơi vào đoạn [start, end). */
+function awayWithin(away: ShiftInput["away"], start: number, end: number): number {
+  let t = 0;
+  for (const g of away ?? []) t += minutesBetween(Math.max(start, g.from.getTime()), Math.min(end, g.to.getTime()));
+  return t;
 }
 
 /** Số phút của đoạn [start, end) rơi vào khung giờ đêm theo giờ VN. */
@@ -144,12 +153,12 @@ export function computeAttendance(
   const regularStart = Math.max(effIn, sStart);
   const regularEnd = Math.min(effOut, sEnd);
   const presentMinutes = minutesBetween(regularStart, regularEnd);
-  const regularMinutes = Math.max(0, presentMinutes - breakMin);
+  const regularMinutes = Math.max(0, presentMinutes - breakMin - awayWithin(input.away, regularStart, regularEnd));
 
   let overtimeMinutes = 0;
   let otEnd = sEnd;
   if (input.overtimeApproved && cout > sEnd) {
-    const raw = minutesBetween(sEnd, cout);
+    const raw = minutesBetween(sEnd, cout) - awayWithin(input.away, sEnd, cout);
     if (raw >= rules.overtimeMinThresholdMinutes) {
       const r = Math.max(1, rules.overtimeRoundingMinutes);
       overtimeMinutes = Math.floor(raw / r) * r;

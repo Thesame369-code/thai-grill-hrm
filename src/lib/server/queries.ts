@@ -75,6 +75,14 @@ export const currentShift = cache(async (me: Pick<Me, "id">) => {
   return null;
 });
 
+/** Ca đã chấm ra gần nhất mà còn được vào làm lại (trong 6 giờ sau giờ kết thúc ca). */
+export const reentryShift = cache(async (me: Pick<Me, "id">) => {
+  const today = todayVN();
+  const rows = await shiftsWithAttendance(me.id, addDays(today, -1), addDays(today, 1));
+  const now = Date.now();
+  return rows.filter((r) => r.att?.check_in && r.att.check_out && Date.parse(r.att.check_out) <= now && Date.parse(r.shift.ends_at) + 6 * 3600_000 > now).at(-1) ?? null;
+});
+
 export const unreadCount = cache(async (employeeId: string) => {
   const { count } = await admin().from("notifications").select("id", { count: "exact", head: true }).eq("employee_id", employeeId).is("read_at", null);
   return count ?? 0;

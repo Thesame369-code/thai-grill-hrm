@@ -177,7 +177,9 @@ export function computePayslip(
     const attended = a.status === "ok";
     const fullPay = attended ? money(perMin * a.scheduledMinutes * rules.regularMultiplier[s.dayType]) : 0;
     const workedPay = money(perMin * a.regularMinutes * rules.regularMultiplier[s.dayType]);
-    const lateDeduction = attended ? Math.max(0, fullPay - workedPay) : 0;
+    // Lương giờ: trả đúng số giờ làm thực tế — không ghi "đủ ca rồi trừ trễ" (dễ hiểu nhầm là bị phạt).
+    const byHour = (s.pay?.payType ?? emp.payType) === "hourly";
+    const lateDeduction = attended && !byHour ? Math.max(0, fullPay - workedPay) : 0;
     // Lương tháng: giờ thường đã nằm trong lương tháng, chỉ trừ trễ & cộng tăng ca/giờ đêm.
     const regularPay = monthly ? (s.dayType === "holiday" ? money(perMin * a.regularMinutes * (rules.regularMultiplier.holiday - 1)) : 0) : workedPay;
     // Phút ở lại sau ca: phần còn trong giới hạn giờ bình thường/ngày tính lương thường, phần vượt mới là tăng ca.
@@ -197,7 +199,7 @@ export function computePayslip(
       overtimeMinutes: a.overtimeMinutes,
       nightMinutes: a.nightRegularMinutes + a.nightOvertimeMinutes,
       hourlyRate: money(rate),
-      scheduledPay: monthly ? 0 : fullPay,
+      scheduledPay: monthly ? 0 : byHour ? workedPay : fullPay,
       lateDeduction,
       regularPay,
       overtimePay,

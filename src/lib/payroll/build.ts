@@ -94,6 +94,8 @@ export interface AttendanceRow {
   status: "pending" | "approved" | "rejected";
   ot_status: "none" | "pending" | "approved" | "rejected";
   ot_approved_minutes: number | null;
+  /** Các lần ra ngoài rồi vào lại: [{from, to}] (ISO). */
+  away?: { from: string; to: string }[] | null;
 }
 
 /** Tính công 1 ca. Tăng ca dùng số phút quản lý duyệt (nếu có). */
@@ -102,6 +104,7 @@ export function attendanceFor(s: ScheduleRow, a: AttendanceRow | undefined, rule
     shiftStart: new Date(s.starts_at),
     shiftEnd: new Date(s.ends_at),
     unpaidBreakMinutes: s.unpaid_break_minutes,
+    away: (a?.away ?? []).map((g) => ({ from: new Date(g.from), to: new Date(g.to) })),
   };
   if (!a || a.status === "rejected") return computeAttendance({ ...base, checkIn: null, checkOut: null }, rules);
   const res = computeAttendance(
@@ -139,15 +142,12 @@ export interface PayslipBuild {
 export async function buildPayslip(db: SupabaseClient, emp: EmployeePayRow, periodStart: string, periodEnd: string, branchIn: Branch | Promise<Branch>, holidaysIn?: Promise<Map<string, string>> | Map<string, string>): Promise<PayslipBuild> {
   const today = todayVN();
   const lastDay = periodEnd < today ? periodEnd : addDays(today, -1);
-  const [{ data: sch }, { data: comps }, { data: leaves }, holidays, { data: rateRows }] = await Promise.all([
-    db
-      .from("schedules")
-      .select("id, employee_id, work_date, starts_at, ends_at, unpaid_break_minutes, status, shift_template_id, shift_templates(name, coefficient, shift_rate), attendance(id, schedule_id, check_in, check_out, status, ot_status, ot_approved_minutes)")
-      .eq("employee_id", emp.id)
-      .eq("status", "approved")
-      .gte("work_date", periodStart)
-      .lte("work_date", periodEnd)
-      .order("starts_at"),
+  const schCols = "id, employee_id, work_date, starts_at, ends_at, unpaid_break_minutes, status, shift_template_id, shift_templates(name, coefficient, shift_rate), attendance(id, schedule_id, check_in, check_out, status, ot_status, ot_approved_minutes%AWAY%)";
+  const schQuery = (away: boolean) => db.from("schedules").select(schCols.replace("%AWAY%", away ? ", away" : ""))
+    .eq("employee_id", emp.id).eq("status", "approved").gte("work_date", periodStart).lte("work_date", periodEnd).order("starts_at");
+  const [schRes, { data: comps }, { data: leaves }, holidays, { data: rateRows }] = await Promise.all([
+    // Cột away (ra ngoài rồi vào lại) có thể chưa có trên DB cũ → truy vấn lại không có cột đó
+    schQuery(true).then((r) => (r.error ? schQuery(false) : r)),
     db.from("pay_components").select("id, kind, label, amount, payroll_periods!inner(period_start, period_end)").eq("employee_id", emp.id)
       .eq("payroll_periods.period_start", periodStart).eq("payroll_periods.period_end", periodEnd),
     db.from("leave_requests").select("from_date, to_date, days, leave_type").eq("employee_id", emp.id).eq("status", "approved").eq("leave_type", "unpaid")
@@ -156,6 +156,7 @@ export async function buildPayslip(db: SupabaseClient, emp: EmployeePayRow, peri
     // Lịch sử mức lương (bảng có thể chưa tồn tại trên DB cũ → data null, tính như trước)
     db.from("pay_rates").select("effective_from, pay_type, hourly_rate, shift_rate, standard_shift_hours").eq("employee_id", emp.id).lte("effective_from", periodEnd).order("effective_from"),
   ]);
+  const sch = schRes.data;
   const rates = (rateRows ?? []) as { effective_from: string; pay_type: PayType; hourly_rate: number | null; shift_rate: number | null; standard_shift_hours: number | null }[];
   const payOn = (date: string) => {
     const r = [...rates].reverse().find((x) => x.effective_from <= date);
