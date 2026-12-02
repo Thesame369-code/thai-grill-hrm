@@ -19,3 +19,21 @@ describe("attendanceFor", () => {
     expect(r.overtimeMinutes).toBe(40);
   });
 });
+
+describe("attendanceFor — lương giờ theo giờ chấm thực tế", () => {
+  // Ca vệ sinh 14:00–14:55 (07:00–07:55Z), làm tới 22:00 (15:00Z)
+  const sv = { ...s, work_date: "2026-12-01", starts_at: "2026-12-01T07:00:00Z", ends_at: "2026-12-01T07:55:00Z" };
+  const av = (o: object) => a({ schedule_id: "s", check_in: "2026-12-01T07:00:00Z", check_out: "2026-12-01T15:00:00Z", ...o });
+  it("ca 55 phút nhưng làm 14:00–22:00 → tính đủ 8 tiếng, không cần duyệt", () => {
+    const r = attendanceFor(sv, av({}), R, { actualHours: true });
+    expect(r.regularMinutes + r.overtimeMinutes).toBe(480);
+  });
+  it("đã duyệt 240p nhưng thực tế ở lại 4h13 → tính 4h13 (không theo số duyệt)", () => {
+    const r = attendanceFor(sv, av({ check_in: "2026-12-01T07:01:00Z", check_out: "2026-12-01T12:08:00Z", ot_status: "approved", ot_approved_minutes: 240 }), R, { actualHours: true });
+    expect(r.regularMinutes + r.overtimeMinutes).toBe(308);
+  });
+  it("không bật actualHours → ở lại sau ca không tính khi chưa duyệt", () => {
+    const r = attendanceFor(sv, av({}), R);
+    expect(r.regularMinutes + r.overtimeMinutes).toBe(55);
+  });
+});

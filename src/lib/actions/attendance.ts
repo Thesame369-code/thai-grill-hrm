@@ -170,7 +170,8 @@ export async function checkOut(input: { scheduleId: string; pos: Pos; photo?: st
     const awayAfter = ((aw?.away as { from: string; to: string }[] | null) ?? []).reduce((t, g) => t + Math.max(0, Math.min(now, Date.parse(g.to)) - Math.max(end, Date.parse(g.from))), 0);
     const stay = Math.max(0, Math.floor((now - end - awayAfter) / 60000));
     const otMinutes = stay >= branch.ot_min_minutes ? Math.floor(stay / branch.ot_rounding_minutes) * branch.ot_rounding_minutes : 0;
-    const wantOt = !!input.requestOt && otMinutes > 0;
+    // Lương giờ: ở lại sau ca tự tính theo giờ chấm thực tế → không cần gửi duyệt tăng ca
+    const wantOt = me.payType !== "hourly" && !!input.requestOt && otMinutes > 0;
     if (wantOt && (input.otReason ?? "").trim().length < 3) throw new ActionError("Nhập lý do tăng ca");
     let photoPath: string | null = null;
     if (input.photo) photoPath = await uploadDataUrl("selfies", `${me.id}/${s.work_date}-${s.id}-out-${now}.jpg`, input.photo);

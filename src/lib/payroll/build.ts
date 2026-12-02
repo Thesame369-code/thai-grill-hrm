@@ -99,11 +99,12 @@ export interface AttendanceRow {
 }
 
 /**
- * Tính công 1 ca. Tăng ca dùng số phút quản lý duyệt, nhưng không vượt thời gian thực ở lại sau ca
+ * Tính công 1 ca. Lương giờ (actualHours): tính đúng giờ chấm vào → ra, ở lại sau ca tự tính.
+ * Loại lương khác: tăng ca dùng số phút quản lý duyệt, nhưng không vượt thời gian thực ở lại sau ca
  * (nếu giờ ra bị sửa sớm lại sau khi duyệt thì tăng ca tự giảm theo).
  * Đã vào làm lại mà chưa chấm ra lần nữa → tính tới lần chấm ra trước đó (không để cả ca thành 0đ).
  */
-export function attendanceFor(s: ScheduleRow, a: AttendanceRow | undefined, rules: AttendanceRules): AttendanceResult {
+export function attendanceFor(s: ScheduleRow, a: AttendanceRow | undefined, rules: AttendanceRules, opts: { actualHours?: boolean } = {}): AttendanceResult {
   const away = (a?.away ?? []).map((g) => ({ from: new Date(g.from), to: new Date(g.to) }));
   const reopened = !!a?.check_in && !a.check_out && away.length > 0;
   const base = {
@@ -114,7 +115,8 @@ export function attendanceFor(s: ScheduleRow, a: AttendanceRow | undefined, rule
   };
   if (!a || a.status === "rejected") return computeAttendance({ ...base, checkIn: null, checkOut: null }, rules);
   const checkOut = a.check_out ? new Date(a.check_out) : reopened ? away[away.length - 1].from : null;
-  const approved = a.ot_status === "approved" && a.ot_approved_minutes ? a.ot_approved_minutes : undefined;
+  // Lương giờ = giờ chấm thực tế: ở lại sau ca tự được tính (không cần duyệt tăng ca)
+  const approved = opts.actualHours ? Number.MAX_SAFE_INTEGER : a.ot_status === "approved" && a.ot_approved_minutes ? a.ot_approved_minutes : undefined;
   return computeAttendance(
     { ...base, checkIn: a.check_in ? new Date(a.check_in) : null, checkOut, approvedOvertimeMinutes: approved },
     rules,
@@ -174,7 +176,7 @@ export async function buildPayslip(db: SupabaseClient, emp: EmployeePayRow, peri
     const a = byScheduleId.get(s.id);
     // Ca chưa tới (hoặc hôm nay chưa kết thúc mà chưa có công) thì chưa tính.
     if (s.work_date > lastDay && !a?.check_out) continue;
-    const result = attendanceFor(s, a, rules);
+    const result = attendanceFor(s, a, rules, { actualHours: (payOn(s.work_date)?.payType ?? emp.pay_type) === "hourly" });
     kept.push({ schedule: s, attendance: a, result });
     lines.push({
       date: s.work_date,
