@@ -43,7 +43,7 @@ function validatePos(p: unknown): Pos {
 }
 
 /** Chấm công vào ca: kiểm tra lại toàn bộ trên server (vị trí, giờ, ảnh) — không tin dữ liệu client. */
-export async function checkIn(input: { scheduleId: string; pos: Pos; photo?: string; lateReason?: string; device?: string }): Promise<ActionResult<{ at: string; late: number }>> {
+export async function checkIn(input: { scheduleId: string; pos: Pos; photo?: string; lateReason?: string; device?: string; forgotFrom?: string; forgotReason?: string }): Promise<ActionResult<{ at: string; late: number; forgotFrom?: string }>> {
   return run(async () => {
     const me = await actor();
     const s = await loadShift(input.scheduleId, me.id);
@@ -66,7 +66,17 @@ export async function checkIn(input: { scheduleId: string; pos: Pos; photo?: str
     const needPhoto = branch.require_selfie && !!me.photoConsentAt;
     if (needPhoto && !input.photo) throw new ActionError("Cần chụp ảnh selfie để chấm công");
     const late = Math.max(0, Math.floor((now - start) / 60000)); // cùng cách làm tròn với bảng lương
-    if (late > branch.late_grace_minutes && (input.lateReason ?? "").trim().length < 3) throw new ActionError("Vui lòng chọn hoặc nhập lý do đi trễ");
+    // Quên chấm vào đầu ca: vẫn chấm GPS bây giờ (chứng minh có mặt) + gửi quản lý duyệt giờ vào thật
+    let forgotAt: number | null = null;
+    const forgotReason = (input.forgotReason ?? "").trim().slice(0, 200);
+    if (input.forgotFrom) {
+      if (!/^\d{2}:\d{2}$/.test(input.forgotFrom)) throw new ActionError("Giờ vào không hợp lệ");
+      forgotAt = Date.parse(`${s.work_date}T${input.forgotFrom}:00+07:00`);
+      if (forgotAt < start - 12 * 3600000) forgotAt += 86400000; // ca qua đêm
+      if (forgotAt < start - 60 * 60000) throw new ActionError(`Giờ vào sớm nhất ${hhmm(new Date(start - 3600000))}`);
+      if (forgotAt >= now) throw new ActionError("Giờ vào phải trước bây giờ");
+      if (forgotReason.length < 5) throw new ActionError("Ghi rõ lý do quên chấm (tối thiểu 5 ký tự)");
+    } else if (late > branch.late_grace_minutes && (input.lateReason ?? "").trim().length < 3) throw new ActionError("Vui lòng chọn hoặc nhập lý do đi trễ");
 
 
     let photoPath: string | null = null;
@@ -75,7 +85,7 @@ export async function checkIn(input: { scheduleId: string; pos: Pos; photo?: str
     const row = {
       employee_id: me.id, branch_id: s.branch_id, schedule_id: s.id, check_in: at, method: "gps_selfie",
       check_in_photo: photoPath, check_in_lat: pos.lat, check_in_lng: pos.lng, check_in_distance_m: geo.distance,
-      check_in_accuracy_m: Math.round(pos.accuracy), late_minutes: late > branch.late_grace_minutes ? late : 0, late_reason: late > branch.late_grace_minutes ? input.lateReason?.trim() : null,
+      check_in_accuracy_m: Math.round(pos.accuracy), late_minutes: late > branch.late_grace_minutes ? late : 0, late_reason: forgotAt != null ? `Quên chấm vào — xin tính từ ${hhmm(new Date(forgotAt))}: ${forgotReason}` : late > branch.late_grace_minutes ? input.lateReason?.trim() : null,
       device: input.device?.slice(0, 80) ?? null, status: "pending",
     };
     if (existing) {
@@ -86,6 +96,13 @@ export async function checkIn(input: { scheduleId: string; pos: Pos; photo?: str
     else {
       const { error } = await db.from("attendance").insert(row);
       if (error) throw new ActionError(error.code === "23505" ? "Bạn đã chấm vào ca này rồi" : "Không lưu được chấm công, thử lại");
+    }
+    if (forgotAt != null) {
+      const { data: att } = await db.from("attendance").select("id").eq("schedule_id", s.id).single();
+      const iso = new Date(forgotAt).toISOString();
+      await db.from("missed_punches").insert({ attendance_id: att!.id, employee_id: me.id, kind: "check_in", requested_at: iso, reason: `Quên chấm vào đầu ca (đã chấm GPS lúc ${hhmm(at)}): ${forgotReason}` });
+      await notify(await managersOf(s.branch_id), { kind: "attendance", title: `${shortName(me.fullName)} quên chấm vào — xin tính từ ${hhmm(iso)}`, body: `${s.shift_templates?.name ?? "Ca"} · chấm GPS lúc ${hhmm(at)} · ${forgotReason}`, link: "/quan-ly/duyet-cong?tab=bu" });
+      return { at, late, forgotFrom: hhmm(iso) };
     }
     if (late > branch.late_grace_minutes) {
       await notify(await managersOf(s.branch_id), { kind: "attendance", title: `${shortName(me.fullName)} vào ca trễ ${late} phút`, body: `${s.shift_templates?.name} · lý do: ${input.lateReason}`, link: "/quan-ly" });
