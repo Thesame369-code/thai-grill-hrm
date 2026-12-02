@@ -16,7 +16,9 @@ export interface FlowProps {
   checkInAt: string | null;
   /** Vào làm lại sau khi đã chấm ra (không tính trễ, khoảng ra ngoài không tính công). */
   reentry?: boolean;
-  branch: { name: string; lat: number | null; lng: number | null; radius: number; maxAccuracy: number; requireSelfie: boolean; lateGrace: number; otMin: number; otRounding: number };
+  /** Các lần ra ngoài rồi vào lại trong ca này (không tính công). */
+  away?: { from: string; to: string }[];
+  branch: { name: string; lat: number | null; lng: number | null; radius: number; maxAccuracy: number; requireSelfie: boolean; lateGrace: number; earlyGrace: number; otMin: number; otRounding: number };
   consented: boolean;
 }
 
@@ -70,9 +72,11 @@ export function CheckinFlow(props: FlowProps) {
 
   const now = Date.now();
   const start = Date.parse(p.shift.startsAt), end = Date.parse(p.shift.endsAt);
-  const lateMin = Math.max(0, Math.round((now - start) / 60000));
+  const lateMin = Math.max(0, Math.floor((now - start) / 60000));
   const isLate = p.mode === "in" && !p.reentry && lateMin > p.branch.lateGrace;
-  const stay = Math.max(0, Math.floor((now - end) / 60000));
+  // Phút ra ngoài (vào làm lại) trong đoạn [a, b) — không tính công, không tính tăng ca
+  const awayIn = (a: number, b: number) => (p.away ?? []).reduce((t, g) => t + Math.max(0, Math.min(b, Date.parse(g.to)) - Math.max(a, Date.parse(g.from))), 0) / 60000;
+  const stay = Math.max(0, Math.floor((now - end) / 60000 - awayIn(end, now)));
   const otCounted = stay >= p.branch.otMin ? Math.floor(stay / p.branch.otRounding) * p.branch.otRounding : 0;
   const earlyLeave = p.mode === "out" && now < end ? Math.round((end - now) / 60000) : 0;
 
@@ -135,7 +139,7 @@ export function CheckinFlow(props: FlowProps) {
 
   // ─────────── 05.8 Tóm tắt trước khi ra ca ───────────
   if (step === "summary") {
-    const worked = p.checkInAt ? Math.round((now - Date.parse(p.checkInAt)) / 60000) : 0;
+    const worked = p.checkInAt ? Math.max(0, Math.round((now - Date.parse(p.checkInAt)) / 60000 - awayIn(Date.parse(p.checkInAt), now))) : 0;
     const shiftMin = Math.round((end - start) / 60000) - p.shift.breakMin;
     return (
       <Shell title="Chấm công ra ca" back>
@@ -161,7 +165,7 @@ export function CheckinFlow(props: FlowProps) {
           {otCounted > 0 && <KV label="Tăng ca được tính" last><span className="inline-flex items-center gap-2">{minutesLong(otCounted)} <Pill tone="info" dot>Chờ duyệt</Pill></span></KV>}
         </div>
         <div className="mt-4 flex flex-col gap-3">
-          {earlyLeave > p.branch.lateGrace && <Note tone="amber" title={`Bạn đang về sớm ${minutesLong(earlyLeave)}`}>Vẫn chấm ra được. Lương tính theo giờ làm thực tế (về sớm ≤ {p.branch.lateGrace} phút vẫn tính đủ ca).</Note>}
+          {earlyLeave > p.branch.earlyGrace && <Note tone="amber" title={`Bạn đang về sớm ${minutesLong(earlyLeave)}`}>Vẫn chấm ra được. Lương tính theo giờ làm thực tế (về sớm ≤ {p.branch.earlyGrace} phút vẫn tính đủ ca).</Note>}
           {stay > 0 && <Note>Tăng ca chỉ được tính lương khi quản lý duyệt. Tối thiểu {p.branch.otMin} phút, làm tròn xuống theo mỗi {p.branch.otRounding} phút.</Note>}
           {otCounted > 0 && (
             <>

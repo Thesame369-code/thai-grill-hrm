@@ -52,13 +52,14 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
     <CheckinFlow
       mode={state === "in" ? "out" : "in"}
       reentry={reentry}
+      away={(att as { away?: { from: string; to: string }[] | null } | null)?.away ?? []}
       shift={{ id: shift.id, name: shiftName(shift), startsAt: shift.starts_at, endsAt: shift.ends_at, workDate: shift.work_date, position: me.positionName, breakMin: shift.unpaid_break_minutes }}
       checkInAt={att?.check_in ?? null}
       key={reentry ? "lai" : state}
       consented={!!me.photoConsentAt}
       branch={{
         name: branch.name, lat: branch.lat, lng: branch.lng, radius: branch.radius_m, maxAccuracy: branch.max_gps_accuracy_m,
-        requireSelfie: branch.require_selfie, lateGrace: branch.late_grace_minutes, otMin: branch.ot_min_minutes, otRounding: branch.ot_rounding_minutes,
+        requireSelfie: branch.require_selfie, lateGrace: branch.late_grace_minutes, earlyGrace: branch.early_leave_grace_minutes, otMin: branch.ot_min_minutes, otRounding: branch.ot_rounding_minutes,
       }}
     />
   );

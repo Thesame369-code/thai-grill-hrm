@@ -14,7 +14,7 @@ import { BulkValid, MissedActions, OtActions, SelfieActions } from "./actions-ui
 
 export const metadata: Metadata = { title: "Duyệt công" };
 
-const ATT = "id, employee_id, check_in, check_out, late_minutes, late_reason, ot_requested_minutes, ot_reason, check_in_photo, check_in_distance_m, check_in_accuracy_m, device, employees!attendance_employee_id_fkey(full_name, positions(name)), schedules(work_date, starts_at, ends_at, shift_templates(name))";
+const ATT = "id, employee_id, check_in, check_out, late_minutes, late_reason, ot_requested_minutes, ot_reason, check_in_photo, check_in_distance_m, check_in_accuracy_m, device, employees!attendance_employee_id_fkey(full_name, positions(name)), schedules(work_date, starts_at, ends_at, shift_templates(name)), away";
 
 function Head({ a }: { a: any }) {
   const s = a.schedules;
@@ -98,6 +98,7 @@ export default async function ReviewAttendance({ searchParams }: { searchParams:
                 </div>
               </div>
               {a.late_reason && <p className="t-caption rounded-[14px] bg-subtle px-3 py-2">Lý do muộn: {a.late_reason}</p>}
+              {(a.away ?? []).length > 0 && <p className="t-caption rounded-[14px] bg-amber-bg px-3 py-2">Đã ra ngoài rồi vào lại: {(a.away as { from: string; to: string }[]).map((g) => `${hhmm(g.from)}–${hhmm(g.to)}`).join(", ")} (không tính công)</p>}
               <SelfieActions id={a.id} review={reviewSelfie} />
             </Card>
           );

@@ -289,3 +289,29 @@ describe("Vào làm lại & lương giờ theo giờ thực tế", () => {
     expect(p.net).toBe(27_500 + 27_500 * 0.3);
   });
 });
+
+describe("Rà soát: vào làm lại + tăng ca đã duyệt + nghỉ giữa ca + giờ đêm", () => {
+  const R = { lateGraceMinutes: 5, earlyLeaveGraceMinutes: 5, overtimeMinThresholdMinutes: 30, overtimeRoundingMinutes: 15, nightStartHour: 22, nightEndHour: 6 };
+  const shift = (a: string, b: string, over: Partial<ShiftInput> = {}): ShiftInput => ({ shiftStart: vn(a), shiftEnd: vn(b), checkIn: vn(a), checkOut: vn(b), ...over });
+
+  it("tăng ca đã duyệt 120p (đã trừ 1h ra ngoài) → trả đủ 120p, không trừ 2 lần", () => {
+    const a = computeAttendance(shift("2026-11-16 10:00", "2026-11-16 18:00", { checkOut: vn("2026-11-16 21:00"), away: [{ from: vn("2026-11-16 18:00"), to: vn("2026-11-16 19:00") }], approvedOvertimeMinutes: 120 }), R);
+    expect(a.overtimeMinutes).toBe(120);
+  });
+
+  it("tăng ca đã duyệt nhưng giờ ra bị sửa về đúng giờ hết ca → không còn tăng ca", () => {
+    const a = computeAttendance(shift("2026-11-16 10:00", "2026-11-16 18:00", { approvedOvertimeMinutes: 120 }), R);
+    expect(a.overtimeMinutes).toBe(0);
+  });
+
+  it("ra ngoài 1h giữa ca có 60p nghỉ không lương → chỉ trừ 1h", () => {
+    const a = computeAttendance(shift("2026-11-16 10:00", "2026-11-16 22:00", { unpaidBreakMinutes: 60, away: [{ from: vn("2026-11-16 14:00"), to: vn("2026-11-16 15:00") }] }), R);
+    expect(a.regularMinutes).toBe(660);
+  });
+
+  it("ra ngoài trong giờ đêm → giờ đêm chỉ tính phần thực có mặt", () => {
+    const a = computeAttendance(shift("2026-11-16 18:00", "2026-11-17 02:00", { away: [{ from: vn("2026-11-16 22:00"), to: vn("2026-11-17 01:00") }] }), R);
+    expect(a.regularMinutes).toBe(300);
+    expect(a.nightRegularMinutes).toBe(60);
+  });
+});

@@ -40,7 +40,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   const all = await periods(me.branchId);
   const per = all.find((p) => p.period_start === start);
   const [{ data: sch }, cost] = await Promise.all([
-    db.from("schedules").select("id, employee_id, starts_at, ends_at, unpaid_break_minutes, employees!schedules_employee_id_fkey!inner(full_name, positions(name)), attendance(check_in, check_out, late_minutes, ot_status, ot_approved_minutes)").eq("branch_id", me.branchId).eq("status", "approved").gte("work_date", start).lte("work_date", until),
+    db.from("schedules").select("id, employee_id, starts_at, ends_at, unpaid_break_minutes, employees!schedules_employee_id_fkey!inner(full_name, positions(name)), attendance(check_in, check_out, late_minutes, ot_status, ot_approved_minutes, away)").eq("branch_id", me.branchId).eq("status", "approved").gte("work_date", start).lte("work_date", until),
     (async () => {
       if (per && per.status !== "draft") {
         const { data } = await db.from("payslips").select("net, overtime_pay, employees(positions(name))").eq("period_id", per.id);
@@ -54,7 +54,7 @@ export default async function Reports({ searchParams }: { searchParams: Promise<
   const worked = shifts.filter((s) => s.attendance?.[0]?.check_in);
   const late = worked.filter((s) => s.attendance[0].late_minutes > 0);
   const absent = shifts.length - worked.length;
-  const minutes = worked.reduce((t, s) => { const a = s.attendance[0]; return t + (a.check_out ? Math.max(0, (Date.parse(a.check_out) - Date.parse(a.check_in)) / 6e4 - s.unpaid_break_minutes) : 0); }, 0);
+  const minutes = worked.reduce((t, s) => { const a = s.attendance[0]; const out = (a.away ?? []).reduce((m: number, g: { from: string; to: string }) => m + Math.max(0, Date.parse(g.to) - Date.parse(g.from)) / 6e4, 0); return t + (a.check_out ? Math.max(0, (Date.parse(a.check_out) - Date.parse(a.check_in)) / 6e4 - Math.max(s.unpaid_break_minutes, out)) : 0); }, 0);
   const otMin = worked.reduce((t, s) => t + (s.attendance[0].ot_status === "approved" ? s.attendance[0].ot_approved_minutes ?? 0 : 0), 0);
   const posMap = new Map<string, number>();
   for (const r of cost.byPos) posMap.set(r.pos, (posMap.get(r.pos) ?? 0) + r.net);
