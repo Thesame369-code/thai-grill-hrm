@@ -40,7 +40,7 @@ export type AttRow = {
 };
 
 export const ATT_COLS =
-  "id, schedule_id, employee_id, check_in, check_out, status, late_minutes, late_reason, ot_status, ot_requested_minutes, ot_approved_minutes, check_in_photo, check_out_photo, check_in_distance_m, check_in_accuracy_m, device";
+  "id, schedule_id, employee_id, check_in, check_out, status, late_minutes, late_reason, ot_status, ot_requested_minutes, ot_approved_minutes, check_in_photo, check_out_photo, check_in_distance_m, check_in_accuracy_m, device, away";
 
 export const shiftName = (s: Pick<ShiftRow, "shift_templates">) => s.shift_templates?.name ?? "Ca";
 
@@ -80,7 +80,7 @@ export const reentryShift = cache(async (me: Pick<Me, "id">) => {
   const today = todayVN();
   const rows = await shiftsWithAttendance(me.id, addDays(today, -1), addDays(today, 1));
   const now = Date.now();
-  return rows.filter((r) => r.att?.check_in && r.att.check_out && Date.parse(r.att.check_out) <= now && Date.parse(r.shift.ends_at) + 6 * 3600_000 > now).at(-1) ?? null;
+  return rows.filter((r) => r.att?.check_in && r.att.check_out && r.att.status !== "rejected" && Date.parse(r.att.check_out) <= now && Date.parse(r.shift.ends_at) + 6 * 3600_000 > now).at(-1) ?? null;
 });
 
 export const unreadCount = cache(async (employeeId: string) => {

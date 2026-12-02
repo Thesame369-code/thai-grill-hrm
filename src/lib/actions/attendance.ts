@@ -65,7 +65,7 @@ export async function checkIn(input: { scheduleId: string; pos: Pos; photo?: str
     }
     const needPhoto = branch.require_selfie && !!me.photoConsentAt;
     if (needPhoto && !input.photo) throw new ActionError("Cần chụp ảnh selfie để chấm công");
-    const late = Math.max(0, Math.round((now - start) / 60000));
+    const late = Math.max(0, Math.floor((now - start) / 60000)); // cùng cách làm tròn với bảng lương
     if (late > branch.late_grace_minutes && (input.lateReason ?? "").trim().length < 3) throw new ActionError("Vui lòng chọn hoặc nhập lý do đi trễ");
 
 
@@ -78,7 +78,11 @@ export async function checkIn(input: { scheduleId: string; pos: Pos; photo?: str
       check_in_accuracy_m: Math.round(pos.accuracy), late_minutes: late > branch.late_grace_minutes ? late : 0, late_reason: late > branch.late_grace_minutes ? input.lateReason?.trim() : null,
       device: input.device?.slice(0, 80) ?? null, status: "pending",
     };
-    if (existing) await db.from("attendance").update(row).eq("id", existing.id);
+    if (existing) {
+      await db.from("attendance").update(row).eq("id", existing.id);
+      // Đã chấm vào được bằng GPS → huỷ yêu cầu chấm công bù giờ vào đang chờ (tránh duyệt đè giờ thật)
+      await db.from("missed_punches").update({ status: "cancelled" }).eq("attendance_id", existing.id).eq("kind", "check_in").eq("status", "pending");
+    }
     else {
       const { error } = await db.from("attendance").insert(row);
       if (error) throw new ActionError(error.code === "23505" ? "Bạn đã chấm vào ca này rồi" : "Không lưu được chấm công, thử lại");
@@ -106,8 +110,9 @@ async function reenter(me: Awaited<ReturnType<typeof actor>>, s: any, branch: Aw
   }
   if (branch.require_selfie && me.photoConsentAt && !input.photo) throw new ActionError("Cần chụp ảnh selfie để chấm công");
   const db = admin();
-  const { data: cur, error: re } = await db.from("attendance").select("away").eq("id", a.id).single();
+  const { data: cur, error: re } = await db.from("attendance").select("away, status").eq("id", a.id).single();
   if (re) throw new ActionError("Hệ thống chưa cập nhật để vào làm lại — báo chủ quán chạy file SQL cập nhật.");
+  if (cur.status === "rejected") throw new ActionError("Công ca này đã bị quản lý từ chối — liên hệ quản lý.");
   const at = new Date(now).toISOString();
   const away = [...((cur?.away as { from: string; to: string }[] | null) ?? []), { from: a.check_out, to: at }];
   if (input.photo) await uploadDataUrl("selfies", `${me.id}/${s.work_date}-${s.id}-back-${now}.jpg`, input.photo);
@@ -176,8 +181,9 @@ export async function requestMissedPunch(_: unknown, fd: FormData): Promise<Acti
     if (!Number.isInteger(hh) || hh < 0 || hh > 23 || !Number.isInteger(mm) || mm < 0 || mm > 59) throw new ActionError("Giờ không hợp lệ");
     if (reason.length < 10) throw new ActionError("Lý do tối thiểu 10 ký tự");
     const db = admin();
-    const { data: s } = await db.from("schedules").select("id, employee_id, branch_id, work_date, starts_at, ends_at, shift_templates(name)").eq("id", scheduleId).single();
+    const { data: s } = await db.from("schedules").select("id, employee_id, branch_id, work_date, starts_at, ends_at, status, shift_templates(name)").eq("id", scheduleId).single();
     if (!s || s.employee_id !== me.id) throw new ActionError("Không tìm thấy ca");
+    if (s.status !== "approved") throw new ActionError("Ca này chưa được quản lý duyệt");
     // Giờ ra sau nửa đêm (vd 00:20) thuộc ngày hôm sau nếu ca kết thúc qua đêm hoặc giờ nhỏ hơn giờ bắt đầu ca
     let at = Date.parse(`${s.work_date}T${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}:00+07:00`);
     if (kind === "check_out" && at < Date.parse(s.starts_at)) at += 86400000;
@@ -187,6 +193,10 @@ export async function requestMissedPunch(_: unknown, fd: FormData): Promise<Acti
       if (!a?.check_in) throw new ActionError("Ca này chưa có giờ vào");
       if (a.check_out) throw new ActionError("Ca này đã có giờ ra");
       if (at <= Date.parse(a.check_in)) throw new ActionError("Giờ ra phải sau giờ vào " + hhmm(a.check_in));
+      // Đã vào làm lại → giờ ra phải sau lần vào lại gần nhất
+      const { data: aw } = await db.from("attendance").select("away").eq("id", a.id).maybeSingle();
+      const lastBack = ((aw?.away as { to: string }[] | null) ?? []).at(-1)?.to;
+      if (lastBack && at <= Date.parse(lastBack)) throw new ActionError("Giờ ra phải sau lúc vào làm lại " + hhmm(lastBack));
     } else {
       if (a?.check_in) throw new ActionError("Ca này đã có giờ vào");
       if (!a) {

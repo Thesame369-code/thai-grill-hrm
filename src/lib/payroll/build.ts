@@ -98,27 +98,27 @@ export interface AttendanceRow {
   away?: { from: string; to: string }[] | null;
 }
 
-/** Tính công 1 ca. Tăng ca dùng số phút quản lý duyệt (nếu có). */
+/**
+ * Tính công 1 ca. Tăng ca dùng số phút quản lý duyệt, nhưng không vượt thời gian thực ở lại sau ca
+ * (nếu giờ ra bị sửa sớm lại sau khi duyệt thì tăng ca tự giảm theo).
+ * Đã vào làm lại mà chưa chấm ra lần nữa → tính tới lần chấm ra trước đó (không để cả ca thành 0đ).
+ */
 export function attendanceFor(s: ScheduleRow, a: AttendanceRow | undefined, rules: AttendanceRules): AttendanceResult {
+  const away = (a?.away ?? []).map((g) => ({ from: new Date(g.from), to: new Date(g.to) }));
+  const reopened = !!a?.check_in && !a.check_out && away.length > 0;
   const base = {
     shiftStart: new Date(s.starts_at),
     shiftEnd: new Date(s.ends_at),
     unpaidBreakMinutes: s.unpaid_break_minutes,
-    away: (a?.away ?? []).map((g) => ({ from: new Date(g.from), to: new Date(g.to) })),
+    away: reopened ? away.slice(0, -1) : away,
   };
   if (!a || a.status === "rejected") return computeAttendance({ ...base, checkIn: null, checkOut: null }, rules);
-  const res = computeAttendance(
-    { ...base, checkIn: a.check_in ? new Date(a.check_in) : null, checkOut: a.check_out ? new Date(a.check_out) : null, overtimeApproved: false },
+  const checkOut = a.check_out ? new Date(a.check_out) : reopened ? away[away.length - 1].from : null;
+  const approved = a.ot_status === "approved" && a.ot_approved_minutes ? a.ot_approved_minutes : undefined;
+  return computeAttendance(
+    { ...base, checkIn: a.check_in ? new Date(a.check_in) : null, checkOut, approvedOvertimeMinutes: approved },
     rules,
   );
-  if (res.status !== "ok" || a.ot_status !== "approved" || !a.ot_approved_minutes) return res;
-  // Tăng ca đã duyệt: tính lại giờ đêm cho phần tăng ca theo đúng số phút được duyệt.
-  const otEnd = new Date(Date.parse(s.ends_at) + a.ot_approved_minutes * 60000);
-  const ot = computeAttendance(
-    { ...base, checkIn: a.check_in ? new Date(a.check_in) : null, checkOut: otEnd, overtimeApproved: true },
-    { ...rules, overtimeMinThresholdMinutes: 0, overtimeRoundingMinutes: 1 },
-  );
-  return { ...res, overtimeMinutes: ot.overtimeMinutes, nightOvertimeMinutes: ot.nightOvertimeMinutes };
 }
 
 // ───────────────────────── Phiếu lương 1 người / 1 kỳ ─────────────────────────

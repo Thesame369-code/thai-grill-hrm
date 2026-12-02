@@ -24,6 +24,9 @@ export function ManualForm({ action, people, templates, scheduled, today, minDat
   const choose = (e: string, d: string) => { setEmp(e); setDate(d); pick(suggest(e, d)); };
   const late = useMemo(() => (tpl && tin ? mins(tin) - mins(tpl.start) : 0), [tpl, tin]);
   const isLate = late > graceMinutes;
+  // Giờ ra sau giờ hết ca (tính cả ca qua đêm) → được ghi là tăng ca đã duyệt
+  const rel = (hm: string) => (tpl ? (mins(hm) - mins(tpl.start) + 1440) % 1440 : 0);
+  const stay = tpl && tout ? rel(tout) - (rel(tpl.end) || 1440) : 0;
   const scheduledHere = scheduled.some((s) => s.employeeId === emp && s.date === date && s.templateId === tplId);
   return (
     <ActionForm action={action} className="flex flex-col gap-4">
@@ -66,7 +69,8 @@ export function ManualForm({ action, people, templates, scheduled, today, minDat
         ) : (
           <p className="t-caption flex items-center gap-1.5 rounded-[14px] bg-green-soft px-3 py-2 text-green"><Icon name="checkCircle" size={14} />Đúng giờ{late > 0 ? ` (trễ ${late} phút, trong ${graceMinutes} phút cho phép)` : ""}.</p>
         ))}
-        <p className="t-caption text-ink-3">Để trống giờ ra nếu nhân viên còn đang làm — họ tự chấm ra cuối ca.</p>
+        {stay > 0 && <p className="t-caption flex items-center gap-1.5 rounded-[14px] bg-yellow-soft px-3 py-2 text-yellow-ink"><Icon name="clock" size={14} />Ở lại sau ca {stay} phút → ghi tăng ca (đã duyệt, làm tròn theo cài đặt quán).</p>}
+        <p className="t-caption text-ink-3">Để trống giờ ra nếu nhân viên còn đang làm — họ tự chấm ra cuối ca (nếu đã có giờ ra thì giữ nguyên).</p>
       </Card>
       <label className={fieldBox}>
         <span className="t-caption block text-ink-2">Ghi chú</span>

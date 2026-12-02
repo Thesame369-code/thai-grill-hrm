@@ -45,6 +45,8 @@ export interface ShiftInput {
   overtimeApproved?: boolean;
   /** Các lần chấm ra rồi vào lại giữa chừng — khoảng vắng mặt không tính công. */
   away?: { from: Date; to: Date }[];
+  /** Số phút tăng ca quản lý đã duyệt: tính min(số duyệt, thời gian thực ở lại), không làm tròn lại. */
+  approvedOvertimeMinutes?: number;
 }
 
 export type AttendanceStatus = "ok" | "absent" | "missing_checkout";
@@ -71,11 +73,34 @@ function minutesBetween(a: number, b: number): number {
   return Math.max(0, Math.floor((b - a) / MIN));
 }
 
+/** Các đoạn có mặt trong [start, end) sau khi bỏ các khoảng ra ngoài (ra rồi vào lại). */
+function presentSegments(away: ShiftInput["away"], start: number, end: number): [number, number][] {
+  let segs: [number, number][] = end > start ? [[start, end]] : [];
+  for (const g of away ?? []) {
+    const f = g.from.getTime(), t = g.to.getTime();
+    if (t <= f) continue;
+    segs = segs.flatMap(([a, b]): [number, number][] => (t <= a || f >= b ? [[a, b]] : [...(f > a ? [[a, f] as [number, number]] : []), ...(t < b ? [[t, b] as [number, number]] : [])]));
+  }
+  return segs;
+}
+
 /** Số phút vắng mặt (ra ngoài rồi vào lại) rơi vào đoạn [start, end). */
 function awayWithin(away: ShiftInput["away"], start: number, end: number): number {
-  let t = 0;
-  for (const g of away ?? []) t += minutesBetween(Math.max(start, g.from.getTime()), Math.min(end, g.to.getTime()));
-  return t;
+  const present = presentSegments(away, start, end).reduce((t, [a, b]) => t + minutesBetween(a, b), 0);
+  return Math.max(0, minutesBetween(start, end) - present);
+}
+
+/** Lấy N phút có mặt đầu tiên từ các đoạn (theo thứ tự thời gian). */
+function firstMinutes(segs: [number, number][], n: number): [number, number][] {
+  const out: [number, number][] = [];
+  let left = n * MIN;
+  for (const [a, b] of segs) {
+    if (left <= 0) break;
+    const e = Math.min(b, a + left);
+    out.push([a, e]);
+    left -= e - a;
+  }
+  return out;
 }
 
 /** Số phút của đoạn [start, end) rơi vào khung giờ đêm theo giờ VN. */
@@ -153,25 +178,26 @@ export function computeAttendance(
   const regularStart = Math.max(effIn, sStart);
   const regularEnd = Math.min(effOut, sEnd);
   const presentMinutes = minutesBetween(regularStart, regularEnd);
-  const regularMinutes = Math.max(0, presentMinutes - breakMin - awayWithin(input.away, regularStart, regularEnd));
+  // Ra ngoài giữa ca được coi là giờ nghỉ: nghỉ không lương chỉ trừ phần còn thiếu (không trừ 2 lần).
+  const awayIn = awayWithin(input.away, regularStart, regularEnd);
+  const regularMinutes = Math.max(0, presentMinutes - Math.max(breakMin, awayIn));
 
   let overtimeMinutes = 0;
-  let otEnd = sEnd;
-  if (input.overtimeApproved && cout > sEnd) {
-    const raw = minutesBetween(sEnd, cout) - awayWithin(input.away, sEnd, cout);
+  const afterShift = presentSegments(input.away, sEnd, Math.max(sEnd, cout));
+  const raw = afterShift.reduce((t, [a, b]) => t + minutesBetween(a, b), 0);
+  if (input.approvedOvertimeMinutes != null) {
+    overtimeMinutes = Math.max(0, Math.min(input.approvedOvertimeMinutes, raw));
+  } else if (input.overtimeApproved && cout > sEnd) {
     if (raw >= rules.overtimeMinThresholdMinutes) {
       const r = Math.max(1, rules.overtimeRoundingMinutes);
       overtimeMinutes = Math.floor(raw / r) * r;
-      otEnd = sEnd + overtimeMinutes * MIN;
     }
   }
 
-  // Phần giờ đêm của giờ thường không vượt quá số phút giờ thường (đã trừ nghỉ giữa ca).
-  const nightRegularMinutes = Math.min(
-    regularMinutes,
-    nightOverlapMinutes(regularStart, regularEnd, rules),
-  );
-  const nightOvertimeMinutes = nightOverlapMinutes(sEnd, otEnd, rules);
+  // Giờ đêm chỉ tính trên thời gian thực có mặt (bỏ các khoảng ra ngoài), không vượt số phút được tính.
+  const nightOf = (segs: [number, number][]) => segs.reduce((t, [a, b]) => t + nightOverlapMinutes(a, b, rules), 0);
+  const nightRegularMinutes = Math.min(regularMinutes, nightOf(presentSegments(input.away, regularStart, regularEnd)));
+  const nightOvertimeMinutes = Math.min(overtimeMinutes, nightOf(firstMinutes(afterShift, overtimeMinutes)));
 
   return {
     status: "ok",

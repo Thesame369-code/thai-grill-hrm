@@ -66,11 +66,14 @@ export default async function Timesheet({ searchParams }: { searchParams: Promis
         <div className="flex flex-col gap-2 px-4 pb-[calc(var(--nav-h,0px)+24px)] pt-2">
           {days.length === 0 && <p className="t-body text-center text-ink-2">Chưa có ca nào.</p>}
           {days.map(({ schedule: s, attendance: a, result: r, line }) => {
-            const away = (a?.away ?? []).reduce((t, g) => t + Math.max(0, Math.round((Date.parse(g.to) - Date.parse(g.from)) / 60000)), 0);
+            const away = (a?.away ?? []).slice(0, a?.check_in && !a.check_out ? -1 : undefined).reduce((t, g) => t + Math.max(0, Math.round((Date.parse(g.to) - Date.parse(g.from)) / 60000)), 0);
             const pending = a?.status === "pending";
             const otPending = a?.ot_status === "pending";
             const why: string[] = [];
-            if (r.status === "absent") why.push("Không chấm công → không tính");
+            const reopened = !!a?.check_in && !a.check_out && (a.away ?? []).length > 0;
+            if (a?.status === "rejected") why.push(`Công bị từ chối${(a as { reject_reason?: string }).reject_reason ? `: ${(a as { reject_reason?: string }).reject_reason}` : ""} → không tính`);
+            else if (r.status === "absent") why.push("Không chấm công → không tính");
+            if (reopened) why.push(`Vào làm lại lúc ${hhmm(a!.away!.at(-1)!.to)} nhưng chưa chấm ra → chỉ tính tới ${hhmm(a!.away!.at(-1)!.from)}`);
             if (r.status === "missing_checkout") why.push("Quên chấm ra → chưa tính, cần chấm hộ giờ ra");
             if (r.isLate) why.push(`Vào trễ ${minutesLabel(r.lateMinutes)} → không tính phần trễ`);
             if (r.isEarlyLeave) why.push(`Về sớm ${minutesLabel(r.earlyLeaveMinutes)} → không tính phần về sớm`);
