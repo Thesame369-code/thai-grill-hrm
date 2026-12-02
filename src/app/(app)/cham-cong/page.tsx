@@ -4,6 +4,7 @@ import { ButtonLink, EmptyState } from "@/components/ui";
 import { requireMe } from "@/lib/server/auth";
 import { getBranch } from "@/lib/server/domain";
 import { currentShift, reentryShift, shiftName } from "@/lib/server/queries";
+import { admin } from "@/lib/supabase/admin";
 import { CheckinFlow } from "./flow";
 
 export const metadata: Metadata = { title: "Chấm công" };
@@ -34,6 +35,10 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
     );
   }
   const { shift, att, state } = cur;
+  // Giờ vào đang chờ duyệt (quên chấm vào đầu ca) — để màn chấm ra giải thích số giờ
+  const { data: fix } = att?.id && state === "in"
+    ? await admin().from("missed_punches").select("requested_at").eq("attendance_id", att.id).eq("kind", "check_in").eq("status", "pending").maybeSingle()
+    : { data: null };
   const early = !reentry && state === "before" && Date.parse(shift.starts_at) - Date.now() > 60 * 60000;
   if (early) {
     return (
@@ -52,6 +57,7 @@ export default async function CheckinPage({ searchParams }: { searchParams: Prom
     <CheckinFlow
       mode={state === "in" ? "out" : "in"}
       reentry={reentry}
+      pendingIn={fix?.requested_at ?? null}
       away={(att as { away?: { from: string; to: string }[] | null } | null)?.away ?? []}
       shift={{ id: shift.id, name: shiftName(shift), startsAt: shift.starts_at, endsAt: shift.ends_at, workDate: shift.work_date, position: me.positionName, breakMin: shift.unpaid_break_minutes }}
       checkInAt={att?.check_in ?? null}

@@ -18,6 +18,8 @@ export interface FlowProps {
   reentry?: boolean;
   /** Các lần ra ngoài rồi vào lại trong ca này (không tính công). */
   away?: { from: string; to: string }[];
+  /** Giờ vào đầu ca đang chờ quản lý duyệt (quên chấm vào). */
+  pendingIn?: string | null;
   branch: { name: string; lat: number | null; lng: number | null; radius: number; maxAccuracy: number; requireSelfie: boolean; lateGrace: number; earlyGrace: number; otMin: number; otRounding: number };
   consented: boolean;
 }
@@ -44,7 +46,11 @@ export function CheckinFlow(props: FlowProps) {
   const [lateNote, setLateNote] = useState("");
   const [requestOt, setRequestOt] = useState(true);
   const [otReason, setOtReason] = useState("");
-  const [result, setResult] = useState<{ at: string; late?: number; otMinutes?: number } | null>(null);
+  const [result, setResult] = useState<{ at: string; late?: number; otMinutes?: number; forgotFrom?: string } | null>(null);
+  // Trễ nhiều (> 30 phút): hỏi rõ "mới tới" hay "đã làm từ đầu ca nhưng quên chấm vào"
+  const [forgot, setForgot] = useState<boolean | null>(null);
+  const [forgotFrom, setForgotFrom] = useState(hhmm(p.shift.startsAt));
+  const [forgotReason, setForgotReason] = useState("");
   const [pending, startT] = useTransition();
   const [consented, setConsented] = useState(p.consented);
   const needSelfie = p.branch.requireSelfie && consented;
@@ -74,6 +80,7 @@ export function CheckinFlow(props: FlowProps) {
   const start = Date.parse(p.shift.startsAt), end = Date.parse(p.shift.endsAt);
   const lateMin = Math.max(0, Math.floor((now - start) / 60000));
   const isLate = p.mode === "in" && !p.reentry && lateMin > p.branch.lateGrace;
+  const bigLate = isLate && lateMin > 30;
   // Phút ra ngoài (vào làm lại) trong đoạn [a, b) — không tính công, không tính tăng ca
   const awayIn = (a: number, b: number) => (p.away ?? []).reduce((t, g) => t + Math.max(0, Math.min(b, Date.parse(g.to)) - Math.max(a, Date.parse(g.from))), 0) / 60000;
   const stay = Math.max(0, Math.floor((now - end) / 60000 - awayIn(end, now)));
@@ -87,7 +94,9 @@ export function CheckinFlow(props: FlowProps) {
       const device = navigator.userAgent.includes("iPhone") ? "iPhone · Safari" : navigator.userAgent.includes("Android") ? "Android" : "Trình duyệt";
       const r =
         p.mode === "in"
-          ? await checkIn({ scheduleId: p.shift.id, pos, photo: photo ?? undefined, lateReason: isLate ? [lateReason, lateNote].filter(Boolean).join(" · ") : undefined, device })
+          ? await checkIn(bigLate && forgot
+              ? { scheduleId: p.shift.id, pos, photo: photo ?? undefined, forgotFrom, forgotReason, device }
+              : { scheduleId: p.shift.id, pos, photo: photo ?? undefined, lateReason: isLate ? [lateReason, lateNote].filter(Boolean).join(" · ") : undefined, device })
           : await checkOut({ scheduleId: p.shift.id, pos, photo: photo ?? undefined, requestOt: requestOt && otCounted > 0, otReason, device });
       if (!r.ok) return void toast(r.error, "err");
       setResult(r.data as any);
@@ -165,6 +174,7 @@ export function CheckinFlow(props: FlowProps) {
           {otCounted > 0 && <KV label="Tăng ca được tính" last><span className="inline-flex items-center gap-2">{minutesLong(otCounted)} <Pill tone="info" dot>Chờ duyệt</Pill></span></KV>}
         </div>
         <div className="mt-4 flex flex-col gap-3">
+          {p.pendingIn && <Note tone="amber" title={`Giờ vào ${hhmm(p.pendingIn)} đang chờ quản lý duyệt`}>Bạn chấm GPS lúc {hhmm(p.checkInAt)} nên màn này tính từ lúc đó. Khi quản lý duyệt, lương sẽ tính từ {hhmm(p.pendingIn)}.</Note>}
           {earlyLeave > p.branch.earlyGrace && <Note tone="amber" title={`Bạn đang về sớm ${minutesLong(earlyLeave)}`}>Vẫn chấm ra được. Lương tính theo giờ làm thực tế (về sớm ≤ {p.branch.earlyGrace} phút vẫn tính đủ ca).</Note>}
           {stay > 0 && <Note>Tăng ca chỉ được tính lương khi quản lý duyệt. Tối thiểu {p.branch.otMin} phút, làm tròn xuống theo mỗi {p.branch.otRounding} phút.</Note>}
           {otCounted > 0 && (
@@ -204,7 +214,7 @@ export function CheckinFlow(props: FlowProps) {
           </span>
           <h1 className="t-display-xs mt-6">{p.mode === "in" ? (p.reentry ? "Đã vào làm lại" : "Đã vào ca") : "Đã ra ca"} lúc {hhmm(result.at)}</h1>
           <div className="mt-2 flex justify-center">
-            {p.mode === "in" ? (p.reentry ? <Pill tone="positive" icon="check">Làm tiếp</Pill> : late > p.branch.lateGrace ? <Pill tone="warning" dot>Trễ {minutesLong(late)}</Pill> : <Pill tone="positive" icon="check">Đúng giờ</Pill>) : result.otMinutes ? <Pill tone="info" dot>Tăng ca {minutesLong(result.otMinutes)} · chờ duyệt</Pill> : <Pill tone="positive" icon="check">Hoàn thành ca</Pill>}
+            {p.mode === "in" ? (p.reentry ? <Pill tone="positive" icon="check">Làm tiếp</Pill> : result.forgotFrom ? <Pill tone="info" dot>Chờ duyệt giờ vào {result.forgotFrom}</Pill> : late > p.branch.lateGrace ? <Pill tone="warning" dot>Trễ {minutesLong(late)}</Pill> : <Pill tone="positive" icon="check">Đúng giờ</Pill>) : result.otMinutes ? <Pill tone="info" dot>Tăng ca {minutesLong(result.otMinutes)} · chờ duyệt</Pill> : <Pill tone="positive" icon="check">Hoàn thành ca</Pill>}
           </div>
           <p className="t-body mt-3">{p.mode === "in" ? "Chúc bạn một ca làm vui vẻ! Nhớ chấm công ra khi hết ca." : "Cảm ơn bạn vì ca làm hôm nay. Nghỉ ngơi nhé!"}</p>
           <div className="thai-diamonds absolute inset-x-0 bottom-3 h-[14px] opacity-60" />
@@ -250,7 +260,9 @@ export function CheckinFlow(props: FlowProps) {
 
   // ─────────── 05.5 / 05.6 Xác nhận ───────────
   if (step === "confirm") {
-    const canSubmit = loc.kind === "ok" && (!needSelfie || !!photo) && (!isLate || (lateReason && (lateReason !== "Khác" || lateNote.trim().length >= 3)));
+    const lateOk = !isLate || (lateReason && (lateReason !== "Khác" || lateNote.trim().length >= 3));
+    const reasonOk = bigLate ? (forgot === null ? false : forgot ? forgotReason.trim().length >= 5 && !!forgotFrom : lateOk) : lateOk;
+    const canSubmit = loc.kind === "ok" && (!needSelfie || !!photo) && reasonOk;
     return (
       <Shell title={p.mode === "in" ? "Xác nhận chấm công" : "Xác nhận ra ca"} back onBack={() => setStep(needSelfie ? "selfie" : "locate")}>
         <Steps steps={STEPS} active={3} />
@@ -280,7 +292,29 @@ export function CheckinFlow(props: FlowProps) {
           <KV label="Vị trí"><span className="inline-flex items-center gap-2">Trong quán · {loc.kind === "ok" ? formatDistance(loc.distance) : "—"} <Pill tone="positive" dot>Hợp lệ</Pill></span></KV>
           <KV label="Phương thức" last>GPS{needSelfie ? " + selfie" : ""}</KV>
         </div>
-        {isLate && (
+        {bigLate && (
+          <div className="mt-4 flex flex-col gap-3">
+            <Note tone="amber" title={`Bạn CHƯA chấm vào ca này — đây là CHẤM VÀO`}>Ca bắt đầu lúc {hhmm(p.shift.startsAt)}, giờ đã {hhmm(new Date())}. Bạn đã làm từ đầu ca hay mới tới?</Note>
+            <div className="grid grid-cols-1 gap-2">
+              <button type="button" onClick={() => setForgot(true)} className={cx("t-title-sm min-h-14 rounded-[20px] border-[1.5px] px-4 text-left", forgot === true ? "border-yellow-line bg-yellow-soft" : "border-line-soft bg-surface")}>Mình đã làm từ đầu ca, quên chấm vào</button>
+              <button type="button" onClick={() => setForgot(false)} className={cx("t-title-sm min-h-14 rounded-[20px] border-[1.5px] px-4 text-left", forgot === false ? "border-yellow-line bg-yellow-soft" : "border-line-soft bg-surface")}>Mình mới tới quán (đi trễ)</button>
+            </div>
+            {forgot && (
+              <>
+                <label className="block rounded-[20px] border-[1.5px] border-yellow-line bg-surface px-4 py-2.5">
+                  <span className="t-caption block text-ink-2">Giờ bạn thật sự vào làm *</span>
+                  <input type="time" value={forgotFrom} onChange={(e) => setForgotFrom(e.target.value)} className="t-title h-9 w-full bg-transparent tabular outline-none" />
+                </label>
+                <label className="block rounded-[20px] border-[1.5px] border-yellow-line bg-surface px-4 py-2.5">
+                  <span className="t-caption block text-ink-2">Lý do quên chấm *</span>
+                  <textarea value={forgotReason} onChange={(e) => setForgotReason(e.target.value)} maxLength={200} rows={2} className="t-body w-full resize-none bg-transparent outline-none" placeholder="vd. Quán đông, vào làm luôn quên chấm" />
+                </label>
+                <Note>App chấm vào bây giờ để xác nhận bạn đang ở quán, rồi gửi quản lý duyệt giờ vào {forgotFrom}. Được duyệt sẽ tính lương từ {forgotFrom}.</Note>
+              </>
+            )}
+          </div>
+        )}
+        {isLate && (!bigLate || forgot === false) && (
           <div className="mt-4 flex flex-col gap-3">
             <p className="t-title flex items-center gap-2"><span className="h-4 w-1 rounded-sm bg-red" />Lý do đi trễ *</p>
             <div className="flex flex-wrap gap-2">
@@ -302,7 +336,7 @@ export function CheckinFlow(props: FlowProps) {
         {!isLate && !p.reentry && p.mode === "in" && <Note className="mt-4">Quản lý sẽ duyệt công cuối ngày. Nếu có sai sót, bạn có thể gửi yêu cầu chấm công bù.</Note>}
         <Footer>
           <button className={buttonClass("primary", "lg", true)} disabled={!canSubmit || pending} onClick={submit}>
-            {pending ? "Đang gửi…" : p.mode === "out" ? "Xác nhận ra ca" : p.reentry ? "Xác nhận vào làm lại" : isLate ? "Gửi lý do & vào ca" : "Xác nhận vào ca"}
+            {pending ? "Đang gửi…" : p.mode === "out" ? "Xác nhận ra ca" : p.reentry ? "Xác nhận vào làm lại" : bigLate && forgot ? `Chấm vào & xin tính từ ${forgotFrom}` : isLate ? "Gửi lý do & vào ca" : "Xác nhận vào ca"}
           </button>
           {needSelfie && <button className={buttonClass("outline", "lg", true)} onClick={() => setStep("selfie")}>Chụp lại</button>}
         </Footer>
@@ -349,6 +383,7 @@ export function CheckinFlow(props: FlowProps) {
             <p className="t-display-xs tabular text-yellow-bright">{hhmm(p.shift.startsAt)} – {hhmm(p.shift.endsAt)}</p>
             <p className="t-caption opacity-70">{p.shift.position ?? "—"} · {p.branch.name}</p>
           </div>
+          {bigLate && <Note tone="amber" title="Đây là CHẤM VÀO ca">Bạn chưa chấm vào {p.shift.name} (bắt đầu {hhmm(p.shift.startsAt)}). Nếu đã làm từ đầu ca mà quên chấm, ở bước cuối chọn “Mình đã làm từ đầu ca”.</Note>}
           <MapCard branch={p.branch} loc={loc} onRecenter={locate} />
           {loc.kind === "pending" && <Note icon="gps" title="Đang lấy vị trí…">Giữ máy yên vài giây. Nên bật Wi‑Fi để định vị chính xác hơn.</Note>}
           {loc.kind === "ok" && (
