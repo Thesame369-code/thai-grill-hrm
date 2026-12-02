@@ -50,6 +50,10 @@ export async function checkIn(input: { scheduleId: string; pos: Pos; photo?: str
     const branch = await getBranch(s.branch_id);
     const now = Date.now();
     const start = Date.parse(s.starts_at), end = Date.parse(s.ends_at);
+    const db = admin();
+    const { data: existing } = await db.from("attendance").select("id, check_in, check_out").eq("schedule_id", s.id).maybeSingle();
+    if (existing?.check_in && !existing.check_out) throw new ActionError(`Bạn đã chấm vào lúc ${hhmm(existing.check_in)}`);
+    if (existing?.check_out) return reenter(me, s, branch, existing as { id: string; check_out: string }, input);
     if (now < start - 60 * 60000) throw new ActionError(`Chỉ chấm vào được từ ${hhmm(new Date(start - 3600000))} (trước ca 60 phút)`);
     if (now > end) throw new ActionError("Ca đã kết thúc. Vui lòng gửi yêu cầu chấm công bù.");
     const pos = validatePos(input.pos);
@@ -64,9 +68,6 @@ export async function checkIn(input: { scheduleId: string; pos: Pos; photo?: str
     const late = Math.max(0, Math.round((now - start) / 60000));
     if (late > branch.late_grace_minutes && (input.lateReason ?? "").trim().length < 3) throw new ActionError("Vui lòng chọn hoặc nhập lý do đi trễ");
 
-    const db = admin();
-    const { data: existing } = await db.from("attendance").select("id, check_in").eq("schedule_id", s.id).maybeSingle();
-    if (existing?.check_in) throw new ActionError(`Bạn đã chấm vào lúc ${hhmm(existing.check_in)}`);
 
     let photoPath: string | null = null;
     if (input.photo) photoPath = await uploadDataUrl("selfies", `${me.id}/${s.work_date}-${s.id}-in-${now}.jpg`, input.photo);
@@ -87,6 +88,37 @@ export async function checkIn(input: { scheduleId: string; pos: Pos; photo?: str
     }
     return { at, late };
   });
+}
+
+/**
+ * Vào làm lại sau khi đã chấm ra (ra ngoài giữa chừng, hoặc về rồi quay lại làm tiếp).
+ * Giữ giờ vào ban đầu, ghi khoảng vắng mặt (không tính công), mở lại để chấm ra lần nữa.
+ */
+async function reenter(me: Awaited<ReturnType<typeof actor>>, s: any, branch: Awaited<ReturnType<typeof getBranch>>, a: { id: string; check_out: string }, input: { pos: Pos; photo?: string; device?: string }) {
+  const now = Date.now();
+  if (now > Date.parse(s.ends_at) + 6 * 3600000) throw new ActionError("Đã quá 6 giờ sau ca. Báo quản lý chấm công hộ.");
+  const pos = validatePos(input.pos);
+  const geo = checkGeofence({ lat: branch.lat, lng: branch.lng, radiusM: branch.radius_m, maxAccuracyM: branch.max_gps_accuracy_m }, pos);
+  if (!geo.ok) {
+    if (geo.reason === "outside") throw new ActionError(`Bạn đang ngoài khu vực quán (cách ${formatDistance(geo.distance)})`);
+    if (geo.reason === "inaccurate") throw new ActionError(`GPS chưa chính xác (±${geo.accuracy} m). Bật Wi‑Fi và vị trí chính xác rồi thử lại.`);
+    throw new ActionError("Quán chưa cài đặt vị trí chấm công. Báo chủ quán.");
+  }
+  if (branch.require_selfie && me.photoConsentAt && !input.photo) throw new ActionError("Cần chụp ảnh selfie để chấm công");
+  const db = admin();
+  const { data: cur, error: re } = await db.from("attendance").select("away").eq("id", a.id).single();
+  if (re) throw new ActionError("Hệ thống chưa cập nhật để vào làm lại — báo chủ quán chạy file SQL cập nhật.");
+  const at = new Date(now).toISOString();
+  const away = [...((cur?.away as { from: string; to: string }[] | null) ?? []), { from: a.check_out, to: at }];
+  if (input.photo) await uploadDataUrl("selfies", `${me.id}/${s.work_date}-${s.id}-back-${now}.jpg`, input.photo);
+  const { error } = await db.from("attendance").update({
+    check_out: null, check_out_photo: null, check_out_lat: null, check_out_lng: null, check_out_distance_m: null, check_out_accuracy_m: null,
+    ot_status: "none", ot_requested_minutes: null, ot_reason: null, status: "pending", away,
+  }).eq("id", a.id);
+  if (error) throw new ActionError("Không lưu được, thử lại");
+  const gap = Math.round((now - Date.parse(a.check_out)) / 60000);
+  await notify(await managersOf(s.branch_id), { kind: "attendance", title: `${shortName(me.fullName)} vào làm lại`, body: `${s.shift_templates?.name ?? "Ca"} · đã ra ngoài ${minutesLong(gap)} (không tính công)`, link: "/quan-ly" });
+  return { at, late: 0 };
 }
 
 /** Chấm công ra. Ở lại quá giờ ≥ ngưỡng → có thể gửi yêu cầu tăng ca (chờ duyệt). */
@@ -111,7 +143,10 @@ export async function checkOut(input: { scheduleId: string; pos: Pos; photo?: st
     }
     const needPhoto = branch.require_selfie && !!me.photoConsentAt;
     if (needPhoto && !input.photo) throw new ActionError("Cần chụp ảnh selfie để chấm công");
-    const stay = Math.max(0, Math.floor((now - end) / 60000));
+    // Khoảng ra ngoài sau giờ kết thúc ca không tính vào thời gian ở lại (cột away có thể chưa có trên DB cũ → bỏ qua)
+    const { data: aw } = await db.from("attendance").select("away").eq("id", a.id).maybeSingle();
+    const awayAfter = ((aw?.away as { from: string; to: string }[] | null) ?? []).reduce((t, g) => t + Math.max(0, Math.min(now, Date.parse(g.to)) - Math.max(end, Date.parse(g.from))), 0);
+    const stay = Math.max(0, Math.floor((now - end - awayAfter) / 60000));
     const otMinutes = stay >= branch.ot_min_minutes ? Math.floor(stay / branch.ot_rounding_minutes) * branch.ot_rounding_minutes : 0;
     const wantOt = !!input.requestOt && otMinutes > 0;
     if (wantOt && (input.otReason ?? "").trim().length < 3) throw new ActionError("Nhập lý do tăng ca");

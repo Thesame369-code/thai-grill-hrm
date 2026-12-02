@@ -14,6 +14,8 @@ export interface FlowProps {
   mode: "in" | "out";
   shift: { id: string; name: string; startsAt: string; endsAt: string; workDate: string; position: string | null; breakMin: number };
   checkInAt: string | null;
+  /** Vào làm lại sau khi đã chấm ra (không tính trễ, khoảng ra ngoài không tính công). */
+  reentry?: boolean;
   branch: { name: string; lat: number | null; lng: number | null; radius: number; maxAccuracy: number; requireSelfie: boolean; lateGrace: number; otMin: number; otRounding: number };
   consented: boolean;
 }
@@ -69,7 +71,7 @@ export function CheckinFlow(props: FlowProps) {
   const now = Date.now();
   const start = Date.parse(p.shift.startsAt), end = Date.parse(p.shift.endsAt);
   const lateMin = Math.max(0, Math.round((now - start) / 60000));
-  const isLate = p.mode === "in" && lateMin > p.branch.lateGrace;
+  const isLate = p.mode === "in" && !p.reentry && lateMin > p.branch.lateGrace;
   const stay = Math.max(0, Math.floor((now - end) / 60000));
   const otCounted = stay >= p.branch.otMin ? Math.floor(stay / p.branch.otRounding) * p.branch.otRounding : 0;
   const earlyLeave = p.mode === "out" && now < end ? Math.round((end - now) / 60000) : 0;
@@ -196,9 +198,9 @@ export function CheckinFlow(props: FlowProps) {
           <span className="mx-auto mt-2 inline-flex size-[120px] items-center justify-center rounded-full bg-surface ring-[12px] ring-yellow-bright">
             <Icon name="check" size={44} className="text-green" strokeWidth={2.4} />
           </span>
-          <h1 className="t-display-xs mt-6">{p.mode === "in" ? "Đã vào ca" : "Đã ra ca"} lúc {hhmm(result.at)}</h1>
+          <h1 className="t-display-xs mt-6">{p.mode === "in" ? (p.reentry ? "Đã vào làm lại" : "Đã vào ca") : "Đã ra ca"} lúc {hhmm(result.at)}</h1>
           <div className="mt-2 flex justify-center">
-            {p.mode === "in" ? (late > p.branch.lateGrace ? <Pill tone="warning" dot>Trễ {minutesLong(late)}</Pill> : <Pill tone="positive" icon="check">Đúng giờ</Pill>) : result.otMinutes ? <Pill tone="info" dot>Tăng ca {minutesLong(result.otMinutes)} · chờ duyệt</Pill> : <Pill tone="positive" icon="check">Hoàn thành ca</Pill>}
+            {p.mode === "in" ? (p.reentry ? <Pill tone="positive" icon="check">Làm tiếp</Pill> : late > p.branch.lateGrace ? <Pill tone="warning" dot>Trễ {minutesLong(late)}</Pill> : <Pill tone="positive" icon="check">Đúng giờ</Pill>) : result.otMinutes ? <Pill tone="info" dot>Tăng ca {minutesLong(result.otMinutes)} · chờ duyệt</Pill> : <Pill tone="positive" icon="check">Hoàn thành ca</Pill>}
           </div>
           <p className="t-body mt-3">{p.mode === "in" ? "Chúc bạn một ca làm vui vẻ! Nhớ chấm công ra khi hết ca." : "Cảm ơn bạn vì ca làm hôm nay. Nghỉ ngơi nhé!"}</p>
           <div className="thai-diamonds absolute inset-x-0 bottom-3 h-[14px] opacity-60" />
@@ -265,10 +267,10 @@ export function CheckinFlow(props: FlowProps) {
         )}
         <div className="mt-4 rounded-[24px] bg-surface px-4 shadow-[var(--shadow-low)]">
           <KV label="Ca">{p.shift.name} · {hhmm(p.shift.startsAt)}–{hhmm(p.shift.endsAt)}</KV>
-          <KV label={p.mode === "in" ? "Giờ vào" : "Giờ ra"}>
+          <KV label={p.mode === "in" ? (p.reentry ? "Giờ vào lại" : "Giờ vào") : "Giờ ra"}>
             <span className="inline-flex items-center gap-2">
               {hhmm(new Date())}
-              {p.mode === "in" && (isLate ? <Pill tone="warning" dot>Trễ {minutesLong(lateMin)}</Pill> : <Pill tone="positive" dot>Đúng giờ</Pill>)}
+              {p.mode === "in" && !p.reentry && (isLate ? <Pill tone="warning" dot>Trễ {minutesLong(lateMin)}</Pill> : <Pill tone="positive" dot>Đúng giờ</Pill>)}
             </span>
           </KV>
           <KV label="Vị trí"><span className="inline-flex items-center gap-2">Trong quán · {loc.kind === "ok" ? formatDistance(loc.distance) : "—"} <Pill tone="positive" dot>Hợp lệ</Pill></span></KV>
@@ -292,10 +294,11 @@ export function CheckinFlow(props: FlowProps) {
             <Note tone="amber">Đi trễ quá {p.branch.lateGrace} phút sẽ bị tính trễ và trừ công theo số phút trễ. Quản lý sẽ xem lý do khi duyệt công.</Note>
           </div>
         )}
-        {!isLate && p.mode === "in" && <Note className="mt-4">Quản lý sẽ duyệt công cuối ngày. Nếu có sai sót, bạn có thể gửi yêu cầu chấm công bù.</Note>}
+        {p.reentry && <Note className="mt-4">Bạn đang vào làm lại. Khoảng thời gian ra ngoài không tính công; nhớ chấm ra khi về.</Note>}
+        {!isLate && !p.reentry && p.mode === "in" && <Note className="mt-4">Quản lý sẽ duyệt công cuối ngày. Nếu có sai sót, bạn có thể gửi yêu cầu chấm công bù.</Note>}
         <Footer>
           <button className={buttonClass("primary", "lg", true)} disabled={!canSubmit || pending} onClick={submit}>
-            {pending ? "Đang gửi…" : p.mode === "out" ? "Xác nhận ra ca" : isLate ? "Gửi lý do & vào ca" : "Xác nhận vào ca"}
+            {pending ? "Đang gửi…" : p.mode === "out" ? "Xác nhận ra ca" : p.reentry ? "Xác nhận vào làm lại" : isLate ? "Gửi lý do & vào ca" : "Xác nhận vào ca"}
           </button>
           {needSelfie && <button className={buttonClass("outline", "lg", true)} onClick={() => setStep("selfie")}>Chụp lại</button>}
         </Footer>
@@ -305,7 +308,7 @@ export function CheckinFlow(props: FlowProps) {
 
   // ─────────── 05.1 / 05.2 / 05.3 Vị trí ───────────
   return (
-    <Shell title={p.mode === "in" ? "Chấm công vào ca" : "Chấm công ra ca"} back onBack={p.mode === "out" ? () => setStep("summary") : undefined}>
+    <Shell title={p.mode === "in" ? (p.reentry ? "Vào làm lại" : "Chấm công vào ca") : "Chấm công ra ca"} back onBack={p.mode === "out" ? () => setStep("summary") : undefined}>
       <Steps steps={STEPS} active={1} />
       {loc.kind === "denied" ? (
         <div className="mt-4 flex flex-col gap-4">
@@ -337,7 +340,7 @@ export function CheckinFlow(props: FlowProps) {
           <div className="mt-4 rounded-[28px] bg-inverted p-4 text-white">
             <div className="flex items-start justify-between">
               <p className="t-caption opacity-60">{p.shift.name} · {p.shift.workDate.split("-").reverse().slice(0, 2).join("/")}</p>
-              <Pill tone="yellow" icon="clock">{p.mode === "in" ? (now < start ? `Còn ${minutesLong(Math.round((start - now) / 60000))}` : `Trễ ${minutesLong(lateMin)}`) : `Vào ${hhmm(p.checkInAt)}`}</Pill>
+              <Pill tone="yellow" icon="clock">{p.mode === "in" ? (p.reentry ? `Vào lúc ${hhmm(p.checkInAt)}` : now < start ? `Còn ${minutesLong(Math.round((start - now) / 60000))}` : `Trễ ${minutesLong(lateMin)}`) : `Vào ${hhmm(p.checkInAt)}`}</Pill>
             </div>
             <p className="t-display-xs tabular text-yellow-bright">{hhmm(p.shift.startsAt)} – {hhmm(p.shift.endsAt)}</p>
             <p className="t-caption opacity-70">{p.shift.position ?? "—"} · {p.branch.name}</p>

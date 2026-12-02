@@ -264,3 +264,28 @@ describe("computePayslip — ở lại sau ca trong giới hạn 8 giờ/ngày",
     expect(p.overtimePay).toBe(30_000 + 45_000);
   });
 });
+
+describe("Vào làm lại & lương giờ theo giờ thực tế", () => {
+  it("ra ngoài 1 tiếng giữa ca rồi vào lại → trừ 1 tiếng", () => {
+    const a = computeAttendance(eveningShift({ away: [{ from: vn("2026-11-16 19:00"), to: vn("2026-11-16 20:00") }] }));
+    expect(a.regularMinutes).toBe(300);
+  });
+
+  it("về lúc hết ca, quay lại làm thêm → phần vắng không tính vào tăng ca", () => {
+    const a = computeAttendance(
+      eveningShift({ checkOut: vn("2026-11-17 01:00"), overtimeApproved: true, away: [{ from: vn("2026-11-16 23:00"), to: vn("2026-11-17 00:00") }] }),
+      { lateGraceMinutes: 5, earlyLeaveGraceMinutes: 5, overtimeMinThresholdMinutes: 30, overtimeRoundingMinutes: 15, nightStartHour: 22, nightEndHour: 6 },
+    );
+    expect(a.regularMinutes).toBe(360);
+    expect(a.overtimeMinutes).toBe(60);
+  });
+
+  it("lương giờ: vào trễ không hiện khoản trừ, chỉ trả giờ thực làm", () => {
+    const a = computeAttendance(eveningShift({ checkIn: vn("2026-11-16 22:05") }));
+    const p = computePayslip({ payType: "hourly", hourlyRate: 30_000 }, [line({ attendance: a })]);
+    expect(a.regularMinutes).toBe(55);
+    expect(p.lateDeduction).toBe(0);
+    expect(p.scheduledBasePay).toBe(27_500);
+    expect(p.net).toBe(27_500 + 27_500 * 0.3);
+  });
+});

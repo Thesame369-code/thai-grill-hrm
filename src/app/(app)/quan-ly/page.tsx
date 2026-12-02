@@ -86,7 +86,7 @@ export default async function ManagerHome() {
           <SectionTitle>Lối tắt</SectionTitle>
           <div className="mt-3 grid grid-cols-4 gap-2">
             {([
-              ["/quan-ly/cham-cong-ho", "scan", "Chấm hộ"], ["/lich", "calendar", "Xếp lịch"], ["/nhan-vien", "users", "Nhân viên"], ["/quan-ly/viec-ca", "task", "Việc ca"],
+              ["/quan-ly/cham-cong-ho", "scan", "Chấm hộ"], ["/quan-ly/bang-cong", "clock", "Bảng công"], ["/nhan-vien", "users", "Nhân viên"], ["/quan-ly/viec-ca", "task", "Việc ca"],
               ...(owner ? [["/chu-quan/chot-luong", "wallet", "Chốt lương"], ["/chu-quan/bao-cao", "chart", "Báo cáo"], ["/chu-quan/cai-dat/vi-tri", "settings", "Cài đặt"], ["/chu-quan/nhat-ky", "history", "Nhật ký"]] : []),
             ] as [string, IconName, string][]).map(([href, icon, label]) => (
               <Link key={href} href={href} className="flex flex-col items-center gap-1.5 rounded-[20px] bg-surface py-3 shadow-[var(--shadow-low)]">

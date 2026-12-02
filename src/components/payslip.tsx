@@ -86,9 +86,10 @@ export function PayBreakdown({ v, highlightOt }: { v: PayslipView; highlightOt?:
   const rates = [...new Set(v.lines.map((l) => l.hourlyRate).filter(Boolean))];
   const rateText = rates.length > 1 ? `${rates.length} mức lương` : `${vnd(rates[0] ?? hourly)}/giờ`;
   const hours = minutesLabel(v.totalRegularMinutes + v.lateMinutes);
+  const worked = minutesLabel(v.totalRegularMinutes);
   const baseLabel =
     v.payType === "per_shift" ? { label: "Lương ca", sub: `${v.workedShifts} ca · ${hours} × ${rateText}` }
-    : v.payType === "hourly" ? { label: "Lương giờ", sub: `${hours} × ${rateText}` }
+    : v.payType === "hourly" ? { label: "Lương giờ", sub: `${worked} làm thực tế × ${rateText}${v.lateCount ? ` · ${v.lateCount} lần trễ/về sớm (không tính giờ đó)` : ""}` }
     : { label: "Lương tháng", sub: `${vnd(v.monthlySalary)} / 26 ngày công` };
   const income = [
     { ...baseLabel, amount: vnd(v.scheduledBasePay) },

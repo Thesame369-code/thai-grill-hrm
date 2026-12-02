@@ -12,7 +12,7 @@ export default async function PrintPayslip({ params }: { params: Promise<{ id: s
   const v = await payslipById(id, me);
   if (!v) notFound();
   const rows: [string, string][] = [
-    ["Lương cơ bản (đủ giờ ca)", vnd(v.scheduledBasePay)],
+    [v.payType === "hourly" ? "Lương giờ (giờ làm thực tế)" : "Lương cơ bản (đủ giờ ca)", vnd(v.scheduledBasePay)],
     ["Tăng ca", vnd(v.overtimePay)],
     ["Phụ cấp làm đêm", vnd(v.nightPay)],
     ...v.components.filter((c) => c.kind === "allowance" || c.kind === "bonus").map((c) => [c.label, vnd(c.amount)] as [string, string]),
