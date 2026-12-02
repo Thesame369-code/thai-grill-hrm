@@ -20,6 +20,8 @@ export interface FlowProps {
   away?: { from: string; to: string }[];
   /** Giờ vào đầu ca đang chờ quản lý duyệt (quên chấm vào). */
   pendingIn?: string | null;
+  /** Lương giờ: ở lại sau ca tự được tính, không cần xin duyệt tăng ca. */
+  autoOt?: boolean;
   branch: { name: string; lat: number | null; lng: number | null; radius: number; maxAccuracy: number; requireSelfie: boolean; lateGrace: number; earlyGrace: number; otMin: number; otRounding: number };
   consented: boolean;
 }
@@ -84,7 +86,7 @@ export function CheckinFlow(props: FlowProps) {
   // Phút ra ngoài (vào làm lại) trong đoạn [a, b) — không tính công, không tính tăng ca
   const awayIn = (a: number, b: number) => (p.away ?? []).reduce((t, g) => t + Math.max(0, Math.min(b, Date.parse(g.to)) - Math.max(a, Date.parse(g.from))), 0) / 60000;
   const stay = Math.max(0, Math.floor((now - end) / 60000 - awayIn(end, now)));
-  const otCounted = stay >= p.branch.otMin ? Math.floor(stay / p.branch.otRounding) * p.branch.otRounding : 0;
+  const otCounted = !p.autoOt && stay >= p.branch.otMin ? Math.floor(stay / p.branch.otRounding) * p.branch.otRounding : 0;
   const earlyLeave = p.mode === "out" && now < end ? Math.round((end - now) / 60000) : 0;
 
   const submit = () =>
@@ -170,13 +172,14 @@ export function CheckinFlow(props: FlowProps) {
         </div>
         <div className="mt-4 rounded-[24px] bg-surface px-4 shadow-[var(--shadow-low)]">
           <KV label="Giờ trong ca">{minutesLong(Math.min(worked, shiftMin))}</KV>
-          {earlyLeave > 0 ? <KV label="Về sớm" tone="red" last>{minutesLong(earlyLeave)}</KV> : <KV label="Ở lại thêm" tone={stay > 0 ? "red" : undefined} last={otCounted === 0}>{minutesLong(stay)}</KV>}
+          {earlyLeave > 0 ? <KV label="Về sớm" tone="red" last>{minutesLong(earlyLeave)}</KV> : <KV label="Ở lại thêm" tone={stay > 0 && !p.autoOt ? "red" : undefined} last={otCounted === 0}>{minutesLong(stay)}</KV>}
           {otCounted > 0 && <KV label="Tăng ca được tính" last><span className="inline-flex items-center gap-2">{minutesLong(otCounted)} <Pill tone="info" dot>Chờ duyệt</Pill></span></KV>}
         </div>
         <div className="mt-4 flex flex-col gap-3">
           {p.pendingIn && <Note tone="amber" title={`Giờ vào ${hhmm(p.pendingIn)} đang chờ quản lý duyệt`}>Bạn chấm GPS lúc {hhmm(p.checkInAt)} nên màn này tính từ lúc đó. Khi quản lý duyệt, lương sẽ tính từ {hhmm(p.pendingIn)}.</Note>}
           {earlyLeave > p.branch.earlyGrace && <Note tone="amber" title={`Bạn đang về sớm ${minutesLong(earlyLeave)}`}>Vẫn chấm ra được. Lương tính theo giờ làm thực tế (về sớm ≤ {p.branch.earlyGrace} phút vẫn tính đủ ca).</Note>}
-          {stay > 0 && <Note>Tăng ca chỉ được tính lương khi quản lý duyệt. Tối thiểu {p.branch.otMin} phút, làm tròn xuống theo mỗi {p.branch.otRounding} phút.</Note>}
+          {stay > 0 && p.autoOt && <Note tone="green">Lương tính theo giờ chấm thực tế: {minutesLong(stay)} ở lại sau ca được tính luôn, không cần duyệt.</Note>}
+          {stay > 0 && !p.autoOt && <Note>Tăng ca chỉ được tính lương khi quản lý duyệt. Tối thiểu {p.branch.otMin} phút, làm tròn xuống theo mỗi {p.branch.otRounding} phút.</Note>}
           {otCounted > 0 && (
             <>
               <label className="flex items-center gap-3 rounded-[24px] bg-surface p-4 shadow-[var(--shadow-low)]">

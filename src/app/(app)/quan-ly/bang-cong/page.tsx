@@ -57,8 +57,8 @@ export default async function Timesheet({ searchParams }: { searchParams: Promis
           <TopBar back={`/quan-ly/bang-cong${qs({})}`} title={shortName(sel.emp.full_name)} sub={sel.emp.positions?.name ?? undefined} />
           {monthNav}
           <div className="mt-3 grid grid-cols-3 gap-2 rounded-[24px] bg-inverted p-4 text-white">
-            <div><p className="t-caption text-white/60">Giờ làm</p><p className="t-title tabular text-yellow-bright">{minutesLabel(p.totalRegularMinutes)}</p></div>
-            <div><p className="t-caption text-white/60">Tăng ca</p><p className="t-title tabular">{minutesLabel(p.totalOvertimeMinutes)}</p></div>
+            <div><p className="t-caption text-white/60">{sel.emp.pay_type === "hourly" ? "Tổng giờ làm" : "Giờ làm"}</p><p className="t-title tabular text-yellow-bright">{minutesLabel(p.totalRegularMinutes + (sel.emp.pay_type === "hourly" ? p.totalOvertimeMinutes : 0))}</p></div>
+            <div><p className="t-caption text-white/60">{sel.emp.pay_type === "hourly" ? "Trong đó sau ca" : "Tăng ca"}</p><p className="t-title tabular">{minutesLabel(p.totalOvertimeMinutes)}</p></div>
             <div><p className="t-caption text-white/60">Số ca</p><p className="t-title tabular">{p.workedShifts}</p></div>
             {owner && <div className="col-span-3 border-t border-white/15 pt-2"><p className="t-caption text-white/60">Lương tạm tính</p><p className="t-display-xs tabular text-yellow-bright">{vnd(p.net)}</p></div>}
           </div>
@@ -68,7 +68,8 @@ export default async function Timesheet({ searchParams }: { searchParams: Promis
           {days.map(({ schedule: s, attendance: a, result: r, line }) => {
             const away = (a?.away ?? []).slice(0, a?.check_in && !a.check_out ? -1 : undefined).reduce((t, g) => t + Math.max(0, Math.round((Date.parse(g.to) - Date.parse(g.from)) / 60000)), 0);
             const pending = a?.status === "pending";
-            const otPending = a?.ot_status === "pending";
+            const hourly = sel.emp.pay_type === "hourly";
+            const otPending = !hourly && a?.ot_status === "pending";
             const why: string[] = [];
             const reopened = !!a?.check_in && !a.check_out && (a.away ?? []).length > 0;
             if (a?.status === "rejected") why.push(`Công bị từ chối${(a as { reject_reason?: string }).reject_reason ? `: ${(a as { reject_reason?: string }).reject_reason}` : ""} → không tính`);
@@ -93,7 +94,7 @@ export default async function Timesheet({ searchParams }: { searchParams: Promis
                       {a?.check_in ? <>Vào <b className={r.isLate ? "text-amber" : "text-ink"}>{hhmm(a.check_in)}</b> · Ra <b className="text-ink">{a.check_out ? hhmm(a.check_out) : "—"}</b></> : "Không có giờ chấm"}
                     </p>
                     <p className="t-caption mt-0.5">
-                      Tính <b className="tabular">{minutesLabel(line.regularMinutes)}</b>{line.overtimeMinutes ? <> + tăng ca <b className="tabular">{minutesLabel(line.overtimeMinutes)}</b></> : null}
+                      Tính <b className="tabular">{minutesLabel(line.regularMinutes)}</b>{line.overtimeMinutes ? <> + {hourly ? "sau ca" : "tăng ca"} <b className="tabular">{minutesLabel(line.overtimeMinutes)}</b></> : null}
                       {owner && line.total ? <> · <b className="tabular">{vnd(line.total)}</b></> : null}
                     </p>
                     {why.map((w) => <p key={w} className="t-caption text-amber">• {w}</p>)}
@@ -109,7 +110,7 @@ export default async function Timesheet({ searchParams }: { searchParams: Promis
               </Card>
             );
           })}
-          <p className="t-caption mt-1 text-center text-ink-3">Giờ được tính = trong khung ca (vào trễ / về sớm ≤ 5 phút vẫn tính đủ). Ở lại sau ca tính khi đã duyệt tăng ca.</p>
+          <p className="t-caption mt-1 text-center text-ink-3">{sel.emp.pay_type === "hourly" ? "Lương giờ = giờ chấm thực tế: từ giờ bắt đầu ca (hoặc lúc vào nếu trễ quá 5 phút) tới lúc chấm ra. Vào sớm không tính." : "Giờ được tính = trong khung ca (vào trễ / về sớm ≤ 5 phút vẫn tính đủ). Ở lại sau ca tính khi đã duyệt tăng ca."}</p>
         </div>
       </Page>
     );
@@ -134,13 +135,13 @@ export default async function Timesheet({ searchParams }: { searchParams: Promis
         {visible.map(({ emp, built }) => {
           const p = built.payslip;
           const noOut = built.shifts.filter((x) => x.result.status === "missing_checkout").length;
-          const otWait = built.shifts.filter((x) => x.attendance?.ot_status === "pending").length;
+          const otWait = emp.pay_type === "hourly" ? 0 : built.shifts.filter((x) => x.attendance?.ot_status === "pending").length;
           return (
             <Link key={emp.id} href={qs({ nv: emp.id })} className="flex items-center gap-3 rounded-[24px] bg-surface px-4 py-3 shadow-[var(--shadow-low)]">
               <Avatar name={emp.full_name} size={40} />
               <div className="min-w-0 flex-1">
                 <p className="t-title-sm truncate">{emp.full_name}</p>
-                <p className="t-caption tabular text-ink-2">{p.workedShifts} ca · {minutesLabel(p.totalRegularMinutes)}{p.totalOvertimeMinutes ? ` + ${minutesLabel(p.totalOvertimeMinutes)} tăng ca` : ""}</p>
+                <p className="t-caption tabular text-ink-2">{p.workedShifts} ca · {emp.pay_type === "hourly" ? `${minutesLabel(p.totalRegularMinutes + p.totalOvertimeMinutes)} làm` : `${minutesLabel(p.totalRegularMinutes)}${p.totalOvertimeMinutes ? ` + ${minutesLabel(p.totalOvertimeMinutes)} tăng ca` : ""}`}</p>
                 {(p.lateCount > 0 || noOut > 0 || p.absentCount > 0 || otWait > 0) && (
                   <div className="mt-1 flex flex-wrap gap-1">
                     {p.lateCount > 0 && <Pill tone="warning">Trễ {p.lateCount}</Pill>}
