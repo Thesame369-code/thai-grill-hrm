@@ -12,9 +12,10 @@ export async function periodToClose(branchId: string, id?: string): Promise<Peri
     const { data } = await db.from("payroll_periods").select("*").eq("id", id).eq("branch_id", branchId).maybeSingle();
     if (data) return data as Period;
   }
-  const { data: draft } = await db.from("payroll_periods").select("*").eq("branch_id", branchId).eq("status", "draft").order("period_start").limit(1).maybeSingle();
-  if (draft) return draft as Period;
+  // Mặc định: kỳ của tháng hiện tại (tạo nếu chưa có). Tháng cũ chưa chốt vẫn chọn được ở các tab.
   const per = monthPeriod(todayVN());
+  const { data: cur } = await db.from("payroll_periods").select("*").eq("branch_id", branchId).eq("period_start", per.start).eq("period_end", per.end).maybeSingle();
+  if (cur) return cur as Period;
   const { data: created } = await db.from("payroll_periods").upsert({ branch_id: branchId, period_start: per.start, period_end: per.end, status: "draft" }, { onConflict: "branch_id,period_start,period_end", ignoreDuplicates: false }).select("*").single();
   return created as Period;
 }
