@@ -40,7 +40,6 @@
 
   --font-sans: var(--font-mona), ui-sans-serif, system-ui, sans-serif;
   --font-logo: var(--font-logo-face), var(--font-mona), sans-serif;
-  --font-tag: var(--font-bai), var(--font-mona), sans-serif;
 
   --radius-tile: 20px;
   --radius-card: 28px;   /* rounded-3xl */

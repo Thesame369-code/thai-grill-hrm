@@ -25,7 +25,7 @@ export default async function PrintPayslip({ params }: { params: Promise<{ id: s
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/app-icon.svg" alt="" width={48} height={48} className="rounded-xl" />
         <div className="flex-1">
-          <p className="font-logo text-xl font-extrabold text-brand-red">GHIỀN THÁI</p>
+          <p className="font-logo text-2xl text-brand-red">Ghiền Thái</p>
           <p className="t-caption text-ink-2">Phiếu lương tháng {monthLabel(v.periodStart)} · kỳ {ddmm(v.periodStart)}–{ddmm(v.periodEnd)}</p>
         </div>
         <PrintButton />
