@@ -26,8 +26,8 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="vi">
-      <body className={`${mona.variable} ${logoFont.variable} antialiased`}>
+    <html lang="vi" className={`${mona.variable} ${logoFont.variable}`}>
+      <body className="antialiased">
         <div className="relative mx-auto min-h-dvh w-full max-w-[480px] bg-muted shadow-[0_0_40px_rgba(0,0,0,0.06)]">{children}</div>
         <Toaster />
         <SwRegister />
