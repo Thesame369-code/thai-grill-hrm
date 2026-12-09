@@ -48,3 +48,17 @@ describe("attendanceFor — lương giờ theo giờ chấm thực tế", () => 
     expect(r.regularMinutes + r.overtimeMinutes).toBe(55);
   });
 });
+
+import { computePayslip } from "./payslip";
+import { payRules } from "./build";
+describe("lương mặc định của quán: mọi giờ = 25k", () => {
+  it("lễ + tăng ca + làm đêm vẫn đúng 25k/giờ", () => {
+    const rules = payRules({ holiday_regular_multiplier: 1, ot_multiplier_weekday: 1, ot_multiplier_weekend: 1, ot_multiplier_holiday: 1, night_premium: 0, night_ot_extra: 0 } as any);
+    const sv = { ...s, starts_at: "2026-12-01T07:00:00Z", ends_at: "2026-12-01T15:00:00Z" };
+    const att = attendanceFor(sv, a({ check_in: "2026-12-01T07:00:00Z", check_out: "2026-12-01T18:00:00Z" }), R, { actualHours: true }); // 14h–01h = 11 tiếng
+    for (const dayType of ["normal", "weekend", "holiday"] as const) {
+      const p = computePayslip({ payType: "hourly", hourlyRate: 25000 }, [{ date: "2026-12-01", shiftName: "Ca", dayType, attendance: att }], [], rules);
+      expect(p.net).toBe(11 * 25000);
+    }
+  });
+});

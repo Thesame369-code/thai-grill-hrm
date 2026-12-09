@@ -28,6 +28,7 @@ export default async function RuleSettings() {
   const [b, { data: hol }] = await Promise.all([getBranch(me.branchId), admin().from("holidays").select("date, name").gte("date", `${year}-01-01`).lte("date", `${Number(year) + 1}-12-31`).order("date")]);
   const pct = (v: number) => Math.round(v * 100);
   const today = todayVN();
+  const flat = b.ot_multiplier_weekday === 1 && b.ot_multiplier_weekend === 1 && b.ot_multiplier_holiday === 1 && b.holiday_regular_multiplier === 1 && b.night_premium === 0;
   return (
     <Page>
       <BrandBand variant="soft" height={150}>
@@ -37,14 +38,14 @@ export default async function RuleSettings() {
       <div className="flex flex-col gap-4 px-4 pb-[140px] pt-4">
         <ActionForm action={saveRules} className="flex flex-col gap-4" id="rules">
           <Card>
-            <p className="t-title-sm">Hệ số tăng ca</p>
-            <Toggle name="flat_ot" defaultChecked={(b.ot_multiplier_weekday === 1 && b.ot_multiplier_weekend === 1)} label="Tăng ca tính bằng lương giờ thường" sub="Bật: mọi giờ tăng ca (ngày thường & cuối tuần) = lương giờ của từng người, vd 25k/giờ. Hai ô Ngày thường / Cuối tuần bên dưới sẽ không dùng." />
-            <p className="t-caption mt-1 rounded-[14px] bg-yellow-soft px-3 py-2">Khi <b>tắt</b>: ở lại sau ca mà tổng giờ trong ngày chưa quá 8 tiếng vẫn tính lương thường; phần vượt 8 tiếng nhân hệ số bên dưới (mức tối thiểu theo BLLĐ 2019: 150% / 200% / 300%).</p>
-            <Num name="ot_weekday" label="Ngày thường" value={pct(b.ot_multiplier_weekday)} suffix="%" hint="Luật: tối thiểu 150%" />
-            <Num name="ot_weekend" label="Cuối tuần" value={pct(b.ot_multiplier_weekend)} suffix="%" hint="Tối thiểu 200%" />
-            <Num name="ot_holiday" label="Ngày lễ, Tết" value={pct(b.ot_multiplier_holiday)} suffix="%" hint="Tối thiểu 300%" />
+            <p className="t-title-sm">Cách tính lương giờ</p>
+            <Toggle name="flat_ot" defaultChecked={flat} label="Mọi giờ làm = lương giờ của từng người" sub="Bật (mặc định): tăng ca, cuối tuần, ngày lễ, làm đêm đều tính đúng lương giờ, vd 25k/giờ — không nhân hệ số, không phụ cấp." />
+            <p className="t-caption mt-1 rounded-[14px] bg-yellow-soft px-3 py-2">Chỉ khi <b>tắt</b> công tắc trên, các hệ số bên dưới mới được dùng (do chủ quán tự đặt).</p>
+            <Num name="ot_weekday" label="Tăng ca ngày thường" value={pct(b.ot_multiplier_weekday)} suffix="%" />
+            <Num name="ot_weekend" label="Tăng ca cuối tuần" value={pct(b.ot_multiplier_weekend)} suffix="%" />
+            <Num name="ot_holiday" label="Tăng ca ngày lễ" value={pct(b.ot_multiplier_holiday)} suffix="%" />
             <Num name="holiday_regular" label="Làm giờ thường ngày lễ" value={pct(b.holiday_regular_multiplier)} suffix="%" />
-            <Num name="night_premium" label="Phụ cấp làm đêm (22h–6h)" value={pct(b.night_premium)} suffix="%" hint="Tối thiểu +30%" />
+            <Num name="night_premium" label="Cộng thêm khi làm đêm (22h–6h)" value={pct(b.night_premium)} suffix="%" />
           </Card>
           <Card>
             <p className="t-title-sm">Chấm công & trả lương</p>
