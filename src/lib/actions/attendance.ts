@@ -5,7 +5,7 @@ import { actor, ActionError, run, type ActionResult } from "@/lib/server/auth";
 import { audit, getBranch, managersOf, notify, uploadDataUrl } from "@/lib/server/domain";
 import { checkGeofence, formatDistance } from "@/lib/geo";
 import { hhmm, minutesLong, shortName } from "@/lib/format";
-import { todayVN } from "@/lib/schedule";
+import { punchDeadline, todayVN } from "@/lib/schedule";
 
 export async function giveConsent(): Promise<ActionResult> {
   return run(async () => {
@@ -53,7 +53,7 @@ export async function checkIn(input: { scheduleId: string; pos: Pos; photo?: str
     const db = admin();
     const { data: existing } = await db.from("attendance").select("id, check_in, check_out").eq("schedule_id", s.id).maybeSingle();
     if (existing?.check_in && !existing.check_out) throw new ActionError(`Bạn đã chấm vào lúc ${hhmm(existing.check_in)}`);
-    if (existing?.check_out) return reenter(me, s, branch, existing as { id: string; check_out: string }, input);
+    if (existing?.check_out) return reenter(me, s, branch, existing as { id: string; check_in: string | null; check_out: string }, input);
     if (now < start - 60 * 60000) throw new ActionError(`Chỉ chấm vào được từ ${hhmm(new Date(start - 3600000))} (trước ca 60 phút)`);
     if (now > end) throw new ActionError("Ca đã kết thúc. Vui lòng gửi yêu cầu chấm công bù.");
     const pos = validatePos(input.pos);
@@ -115,9 +115,9 @@ export async function checkIn(input: { scheduleId: string; pos: Pos; photo?: str
  * Vào làm lại sau khi đã chấm ra (ra ngoài giữa chừng, hoặc về rồi quay lại làm tiếp).
  * Giữ giờ vào ban đầu, ghi khoảng vắng mặt (không tính công), mở lại để chấm ra lần nữa.
  */
-async function reenter(me: Awaited<ReturnType<typeof actor>>, s: any, branch: Awaited<ReturnType<typeof getBranch>>, a: { id: string; check_out: string }, input: { pos: Pos; photo?: string; device?: string }) {
+async function reenter(me: Awaited<ReturnType<typeof actor>>, s: any, branch: Awaited<ReturnType<typeof getBranch>>, a: { id: string; check_in: string | null; check_out: string }, input: { pos: Pos; photo?: string; device?: string }) {
   const now = Date.now();
-  if (now > Date.parse(s.ends_at) + 6 * 3600000) throw new ActionError("Đã quá 6 giờ sau ca. Báo quản lý chấm công hộ.");
+  if (now > punchDeadline(s.ends_at, a.check_in)) throw new ActionError("Đã quá hạn vào làm lại ca này. Báo quản lý chấm công hộ.");
   const pos = validatePos(input.pos);
   const geo = checkGeofence({ lat: branch.lat, lng: branch.lng, radiusM: branch.radius_m, maxAccuracyM: branch.max_gps_accuracy_m }, pos);
   if (!geo.ok) {
@@ -155,7 +155,7 @@ export async function checkOut(input: { scheduleId: string; pos: Pos; photo?: st
     if (a.check_out) throw new ActionError(`Bạn đã chấm ra lúc ${hhmm(a.check_out)}`);
     const now = Date.now();
     const end = Date.parse(s.ends_at);
-    if (now > end + 6 * 3600000) throw new ActionError("Đã quá 6 giờ sau ca. Vui lòng gửi chấm công bù.");
+    if (now > punchDeadline(s.ends_at, a.check_in)) throw new ActionError("Đã quá hạn chấm ra ca này. Vui lòng gửi chấm công bù.");
     const pos = validatePos(input.pos);
     const geo = checkGeofence({ lat: branch.lat, lng: branch.lng, radiusM: branch.radius_m, maxAccuracyM: branch.max_gps_accuracy_m }, pos);
     if (!geo.ok) {

@@ -177,3 +177,16 @@ export async function myPayslips(employeeId: string) {
     .limit(12);
   return ((data ?? []) as any[]).sort((a, b) => b.payroll_periods.period_start.localeCompare(a.payroll_periods.period_start));
 }
+
+/**
+ * Tạm tính để xem: của chính mình, hoặc (chủ quán) của 1 nhân viên trong quán theo tháng `m` (YYYY-MM).
+ * Trả null nếu không có quyền xem.
+ */
+export async function estimateView(me: Me, nv?: string, m?: string): Promise<PayslipView | null> {
+  const date = m && /^\d{4}-\d{2}$/.test(m) && m <= todayVN().slice(0, 7) ? `${m}-01` : undefined;
+  if (!nv || nv === me.id) return estimateFor(me.id, me.branchId, date, me);
+  if (me.role !== "owner") return null;
+  const { data } = await admin().from("employee_branches").select("employee_id").eq("employee_id", nv).eq("branch_id", me.branchId).maybeSingle();
+  if (!data) return null;
+  return estimateFor(nv, me.branchId, date);
+}

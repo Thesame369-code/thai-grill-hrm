@@ -7,16 +7,17 @@ import { cx, FilterChips, Note, Pill, SectionTitle } from "@/components/ui";
 import { ddmm, hhmm, minutesLabel, vnd } from "@/lib/format";
 import { mondayOf, weekdayShort } from "@/lib/schedule";
 import { requireMe } from "@/lib/server/auth";
-import { estimateFor, payslipById } from "@/lib/server/payslip-data";
+import { estimateView, payslipById } from "@/lib/server/payslip-data";
 
 export const metadata: Metadata = { title: "Công từng ca" };
 
-export default async function ShiftLines({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ loc?: string }> }) {
+export default async function ShiftLines({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ loc?: string; nv?: string; m?: string }> }) {
   const { id } = await params;
-  const { loc = "all" } = await searchParams;
+  const { loc = "all", nv, m } = await searchParams;
   const me = await requireMe();
-  const v = id === "tam-tinh" ? await estimateFor(me.id, me.branchId, undefined, me) : await payslipById(id, me);
+  const v = id === "tam-tinh" ? await estimateView(me, nv, m) : await payslipById(id, me);
   if (!v) notFound();
+  const extra = id === "tam-tinh" && v.employeeId !== me.id ? `nv=${v.employeeId}&m=${v.periodStart.slice(0, 7)}` : "";
   const all = [...v.lines].sort((a, b) => b.date.localeCompare(a.date));
   const ot = all.filter((l) => l.overtimeMinutes > 0), late = all.filter((l) => l.isLate);
   const lines = loc === "tc" ? ot : loc === "tre" ? late : all;
@@ -25,11 +26,12 @@ export default async function ShiftLines({ params, searchParams }: { params: Pro
     const w = mondayOf(l.date);
     weeks.set(w, [...(weeks.get(w) ?? []), l]);
   }
-  const base = `/phieu-luong/${id}/cong`;
+  const base = `/phieu-luong/${id}/cong${extra ? `?${extra}` : ""}`;
+  const join = extra ? "&" : "?";
   return (
     <Page>
       <BrandBand variant="soft" height={150}>
-        <TopBar back={`/phieu-luong/${id}`} title={`Công từng ca · T${monthLabel(v.periodStart).split("/")[0]}`} />
+        <TopBar back={`/phieu-luong/${id}${extra ? `?${extra}` : ""}`} title={`Công từng ca · T${monthLabel(v.periodStart).split("/")[0]}`} />
         <div className="grid grid-cols-2 gap-2.5">
           {[
             ["clock", minutesLabel(v.totalRegularMinutes), "Giờ ca", "bg-yellow-soft"],
@@ -45,7 +47,7 @@ export default async function ShiftLines({ params, searchParams }: { params: Pro
         </div>
       </BrandBand>
       <div className="mt-4 flex flex-col gap-4 px-4">
-        <FilterChips active={loc} items={[{ key: "all", label: `Tất cả · ${all.length}`, href: base }, { key: "tc", label: `Có tăng ca · ${ot.length}`, href: base + "?loc=tc" }, { key: "tre", label: `Đi trễ · ${late.length}`, href: base + "?loc=tre" }]} />
+        <FilterChips active={loc} items={[{ key: "all", label: `Tất cả · ${all.length}`, href: base }, { key: "tc", label: `Có tăng ca · ${ot.length}`, href: base + join + "loc=tc" }, { key: "tre", label: `Đi trễ · ${late.length}`, href: base + join + "loc=tre" }]} />
         {[...weeks.entries()].map(([w, ls]) => (
           <section key={w} className="flex flex-col gap-2">
             <SectionTitle>Tuần {ddmm(w)} – {ddmm(new Date(Date.parse(w) + 6 * 86400000).toISOString().slice(0, 10))}</SectionTitle>
@@ -71,7 +73,7 @@ export default async function ShiftLines({ params, searchParams }: { params: Pro
           </section>
         ))}
         {lines.length === 0 && <p className="t-body py-6 text-center text-ink-2">Không có ca nào.</p>}
-        <Note>Số tiền mỗi ca đã gồm tăng ca và phụ cấp đêm, chưa gồm phụ cấp, thưởng. Tăng ca chỉ tính khi quản lý đã duyệt, làm tròn xuống theo 15 phút.</Note>
+        <Note>{v.payType === "hourly" ? "Lương giờ tính theo giờ chấm thực tế: từ giờ bắt đầu ca (hoặc lúc vào nếu trễ) tới lúc chấm ra, kể cả ở lại sau ca. Số tiền mỗi ca đã gồm phụ cấp đêm, chưa gồm phụ cấp, thưởng." : "Số tiền mỗi ca đã gồm tăng ca và phụ cấp đêm, chưa gồm phụ cấp, thưởng. Tăng ca chỉ tính khi quản lý đã duyệt, làm tròn xuống theo 15 phút."}</Note>
       </div>
     </Page>
   );
