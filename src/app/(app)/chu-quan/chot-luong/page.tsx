@@ -86,7 +86,16 @@ export default async function ClosePayroll({ searchParams }: { searchParams: Pro
         {bl.length > 0 && (
           <Card>
             <p className="t-title-sm mb-1 flex items-center gap-2"><Icon name="alert" size={18} className="text-red" />Cần xử lý trước khi chốt</p>
-            {bl.map((b, i) => (
+            {bl.map((b, i) => b.items?.length ? (
+              <div key={b.key} className={cx("py-3", i < bl.length - 1 && "border-b border-line-soft")}>
+                <p className="t-body"><span className="font-semibold tabular text-red">{b.count}</span> {b.label}</p>
+                {b.items.map((it) => (
+                  <Link key={it.href} href={it.href} className="mt-2 flex items-center justify-between gap-2 rounded-[16px] bg-red-soft px-3 py-2.5">
+                    <span className="t-body min-w-0 truncate tabular">{it.label}</span><span className="t-title-xs shrink-0 rounded-full bg-yellow px-3 py-1.5">Nhập giờ ra</span>
+                  </Link>
+                ))}
+              </div>
+            ) : (
               <Link key={b.key} href={b.href} className={cx("flex items-center justify-between py-3", i < bl.length - 1 && "border-b border-line-soft")}>
                 <span className="t-body"><span className="font-semibold tabular text-red">{b.count}</span> {b.label}</span><Icon name="chevronRight" size={18} className="text-ink-3" />
               </Link>

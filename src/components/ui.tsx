@@ -302,8 +302,8 @@ export function LogoBadge({ size = 92, className }: { size?: number; className?:
       aria-label="Ghiền Thái"
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/brand/logo-mark.svg" alt="" width={48 * k} height={48 * k} />
-      <span className="font-logo font-bold leading-none whitespace-nowrap text-brand-gold" style={{ fontSize: 10.4 * k, letterSpacing: 0.2 * k }}>GHIỀN THÁI</span>
+      <img src="/brand/logo-mark.svg" alt="" width={size * 0.47} height={size * 0.47} />
+      <span className="font-logo font-extrabold leading-none whitespace-nowrap text-brand-gold" style={{ fontSize: size * 0.106, letterSpacing: "0.04em" }}>GHIỀN THÁI</span>
       {size >= 120 && <span className="font-tag font-semibold leading-none whitespace-nowrap text-brand-cream" style={{ fontSize: 3.2 * k, letterSpacing: 0.85 * k, marginTop: 2 * k }}>MÓN THÁI · CHỈ TỪ 39K</span>}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/brand/inner-ring.png" alt="" className="pointer-events-none absolute opacity-60" style={{ inset: 2.6 * k, width: size - 5.2 * k, height: size - 5.2 * k }} />
