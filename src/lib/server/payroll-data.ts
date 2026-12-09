@@ -24,7 +24,7 @@ export async function periods(branchId: string) {
   return (data ?? []) as Period[];
 }
 
-export type Blocker = { key: string; label: string; count: number; href: string };
+export type Blocker = { key: string; label: string; count: number; href: string; items?: { label: string; href: string }[] };
 
 /** Những thứ phải xử lý trước khi chốt (14.0). */
 export async function blockers(branchId: string, start: string, end: string): Promise<Blocker[]> {
@@ -34,13 +34,19 @@ export async function blockers(branchId: string, start: string, end: string): Pr
   const [ot, mp, noOut, leave] = await Promise.all([
     db.from("attendance").select("id", head).eq("branch_id", branchId).eq("ot_status", "pending").gte("check_in", from).lt("check_in", to),
     db.from("missed_punches").select("id, attendance!inner(branch_id, check_in)", head).eq("status", "pending").eq("attendance.branch_id", branchId),
-    db.from("attendance").select("id, schedules!inner(ends_at)", head).eq("branch_id", branchId).not("check_in", "is", null).is("check_out", null).gte("check_in", from).lt("check_in", new Date(Math.min(Date.parse(to), Date.now() - 14 * 3600e3)).toISOString()).lt("schedules.ends_at", new Date(Date.now() - 6 * 3600e3).toISOString()),
+    db.from("attendance").select("id, employee_id, check_in, employees!attendance_employee_id_fkey(full_name), schedules!inner(ends_at, work_date)").eq("branch_id", branchId).not("check_in", "is", null).is("check_out", null).gte("check_in", from).lt("check_in", new Date(Math.min(Date.parse(to), Date.now() - 14 * 3600e3)).toISOString()).lt("schedules.ends_at", new Date(Date.now() - 6 * 3600e3).toISOString()),
     db.from("leave_requests").select("id", head).eq("status", "pending").lte("from_date", end).gte("to_date", start),
   ]);
   return [
     { key: "ot", label: "tăng ca chờ duyệt", count: ot.count ?? 0, href: "/quan-ly/duyet-cong?tab=tang-ca" },
     { key: "mp", label: "chấm công bù chờ duyệt", count: mp.count ?? 0, href: "/quan-ly/duyet-cong?tab=bu" },
-    { key: "out", label: "ca thiếu giờ ra", count: noOut.count ?? 0, href: "/quan-ly/duyet-cong?tab=bu" },
+    {
+      key: "out", label: "ca thiếu giờ ra — bấm từng ca để nhập giờ ra", count: (noOut.data ?? []).length, href: "/quan-ly/bang-cong",
+      items: ((noOut.data ?? []) as any[]).map((r) => ({
+        label: `${r.employees?.full_name ?? "Nhân viên"} · ${r.schedules.work_date.slice(8, 10)}/${r.schedules.work_date.slice(5, 7)} · vào ${new Date(Date.parse(r.check_in) + 7 * 3600e3).toISOString().slice(11, 16)}`,
+        href: `/quan-ly/cham-cong-ho?nv=${r.employee_id}&d=${r.schedules.work_date}`,
+      })),
+    },
     { key: "leave", label: "đơn nghỉ chờ duyệt", count: leave.count ?? 0, href: "/quan-ly/don-tu" },
   ].filter((b) => b.count > 0);
 }

@@ -29,13 +29,24 @@ export default async function ManualAttendancePage({ searchParams }: { searchPar
   const people = ((emps ?? []) as any[]).filter((e) => me.role === "owner" || e.role === "staff").map((e) => ({ id: e.id, name: e.full_name, position: e.positions?.name ?? null })).sort(byPosition((x) => x.position));
   const templates = (tpls ?? []).map((t) => ({ id: t.id, name: t.name, start: t.start_time.slice(0, 5), end: t.end_time.slice(0, 5) }));
   const scheduled = (sch ?? []).map((s) => ({ employeeId: s.employee_id, date: s.work_date, templateId: s.shift_template_id }));
+  // Mở từ Bảng công / Chốt lương (nv + d): lấy đúng ca đó (kể cả cũ hơn 7 ngày) và giờ vào/ra đã chấm để điền sẵn
+  let preIn: string | undefined, preOut: string | undefined;
+  if (q.nv && q.d) {
+    const { data: one } = await db.from("schedules").select("employee_id, work_date, shift_template_id, attendance(check_in, check_out)").eq("branch_id", me.branchId).eq("employee_id", q.nv).eq("work_date", date).eq("status", "approved").order("starts_at").limit(1).maybeSingle();
+    if (one) {
+      if (!scheduled.some((x) => x.employeeId === one.employee_id && x.date === one.work_date)) scheduled.push({ employeeId: one.employee_id, date: one.work_date, templateId: one.shift_template_id });
+      const att = (Array.isArray(one.attendance) ? one.attendance[0] : one.attendance) as { check_in: string | null; check_out: string | null } | null;
+      if (att?.check_in) preIn = hhmm(att.check_in);
+      if (att?.check_out) preOut = hhmm(att.check_out);
+    }
+  }
   return (
     <Page>
       <BrandBand variant="soft" height={140}>
         <TopBar back="/quan-ly" title="Chấm công hộ" sub="Nhân viên quên chấm hoặc không chấm được" />
       </BrandBand>
       <div className="flex flex-col gap-4 px-4 pb-[40px] pt-2">
-        <ManualForm action={manualAttendance} people={people} templates={templates} scheduled={scheduled} today={today} minDate={addDays(today, -31)} initial={{ employeeId: q.nv ?? "", date }} graceMinutes={branch.late_grace_minutes} />
+        <ManualForm action={manualAttendance} people={people} templates={templates} scheduled={scheduled} today={today} minDate={addDays(today, -31)} initial={{ employeeId: q.nv ?? "", date, tin: preIn, tout: preOut }} graceMinutes={branch.late_grace_minutes} />
         {(recent ?? []).length > 0 && (
           <section className="flex flex-col gap-2">
             <p className="t-title-sm text-ink-2">Chấm hộ gần đây</p>

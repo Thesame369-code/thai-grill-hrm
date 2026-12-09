@@ -11,15 +11,15 @@ const mins = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5)
 
 export function ManualForm({ action, people, templates, scheduled, today, minDate, initial, graceMinutes }: {
   action: (s: unknown, fd: FormData) => Promise<Result>; people: Person[]; templates: Tpl[]; scheduled: { employeeId: string; date: string; templateId: string }[];
-  today: string; minDate: string; initial: { employeeId: string; date: string }; graceMinutes: number;
+  today: string; minDate: string; initial: { employeeId: string; date: string; tin?: string; tout?: string }; graceMinutes: number;
 }) {
   const [emp, setEmp] = useState(initial.employeeId);
   const [date, setDate] = useState(initial.date);
   const suggest = (e: string, d: string) => scheduled.find((s) => s.employeeId === e && s.date === d)?.templateId ?? templates[0]?.id ?? "";
   const [tplId, setTplId] = useState(suggest(initial.employeeId, initial.date));
   const tpl = templates.find((t) => t.id === tplId);
-  const [tin, setTin] = useState(tpl?.start ?? "");
-  const [tout, setTout] = useState(tpl?.end ?? "");
+  const [tin, setTin] = useState(initial.tin ?? tpl?.start ?? "");
+  const [tout, setTout] = useState(initial.tout ?? tpl?.end ?? "");
   const pick = (id: string) => { const t = templates.find((x) => x.id === id); setTplId(id); if (t) { setTin(t.start); setTout(t.end); } };
   const choose = (e: string, d: string) => { setEmp(e); setDate(d); pick(suggest(e, d)); };
   const late = useMemo(() => (tpl && tin ? mins(tin) - mins(tpl.start) : 0), [tpl, tin]);
