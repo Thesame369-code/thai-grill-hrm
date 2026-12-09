@@ -17,8 +17,10 @@ const lbl = (d: string) => `Tháng ${Number(d.slice(5, 7))}/${d.slice(0, 4)}`;
 export default async function ClosePayroll({ searchParams }: { searchParams: Promise<{ ky?: string }> }) {
   const me = await requireMe(["owner"]);
   const ky = (await searchParams).ky;
-  const [p, all] = await Promise.all([periodToClose(me.branchId, ky), periods(me.branchId)]);
+  const p = await periodToClose(me.branchId, ky);
+  const all = await periods(me.branchId);
   const today = todayVN();
+  const olderDraft = all.filter((x) => x.status === "draft" && x.period_start < p.period_start).at(-1);
   const tabs = (
     <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4">
       {all.slice(0, 6).map((x) => (
@@ -27,6 +29,11 @@ export default async function ClosePayroll({ searchParams }: { searchParams: Pro
         </Link>
       ))}
     </div>
+  );
+  const olderNote = olderDraft && (
+    <Link replace href={`/chu-quan/chot-luong?ky=${olderDraft.id}`} className="t-caption mt-2 block rounded-[16px] bg-red-soft px-3.5 py-2.5 text-red">
+      {lbl(olderDraft.period_start)} chưa chốt lương — bấm để mở và chốt.
+    </Link>
   );
 
   // ── Đã chốt (14.4) ──
@@ -74,6 +81,7 @@ export default async function ClosePayroll({ searchParams }: { searchParams: Pro
       <BrandBand height={330}>
         <TopBar back="/quan-ly" title="Chốt lương" />
         {tabs}
+        {olderNote}
         <div className="mt-4 rounded-[28px] bg-inverted p-5 text-white">
           <div className="flex items-center justify-between"><p className="t-title">{lbl(p.period_start)}</p><Pill tone={ready ? "positive" : "warning"} dot>{ready ? "Sẵn sàng chốt" : ended ? "Cần xử lý" : "Đang trong kỳ"}</Pill></div>
           <p className="t-caption mt-2 text-white/60">{ended ? "Tổng lương thực nhận" : "Tạm tính tới hôm nay"}</p>
