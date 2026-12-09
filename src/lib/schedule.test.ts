@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addDays,
+  punchDeadline,
   copyWeek,
   findConflicts,
   mondayOf,
@@ -109,5 +110,16 @@ describe("copyWeek", () => {
     const off = tpl({ active: false });
     const r = copyWeek("2026-11-16", "2026-11-23", [sched("2026-11-16", off)], [off]);
     expect(r.toAdd).toHaveLength(0);
+  });
+});
+
+describe("punchDeadline", () => {
+  it("ca vệ sinh 14:00–14:55, vào 14:00 → chấm ra được tới 04:00 hôm sau (không chặn lúc 21:00)", () => {
+    const d = punchDeadline("2026-12-08T07:55:00Z", "2026-12-08T07:00:00Z");
+    expect(d).toBe(Date.parse("2026-12-08T21:00:00Z"));
+    expect(Date.parse("2026-12-08T14:00:00Z") < d).toBe(true);
+  });
+  it("ca dài → vẫn 6 giờ sau giờ kết thúc", () => {
+    expect(punchDeadline("2026-12-08T17:00:00Z", "2026-12-08T03:00:00Z")).toBe(Date.parse("2026-12-08T23:00:00Z"));
   });
 });

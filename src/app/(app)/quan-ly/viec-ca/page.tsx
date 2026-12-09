@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { BrandBand, Page, TopBar } from "@/components/shell";
 import { ButtonLink, Card, cx, EmptyState, Pill, ProgressBar } from "@/components/ui";
 import { Icon } from "@/components/icons";
-import { remindTask } from "@/lib/actions/tasks";
+import { remindTask, setTaskActive } from "@/lib/actions/tasks";
+import { ActionButton } from "@/components/client";
 import { hhmm, shortName } from "@/lib/format";
 import { todayVN } from "@/lib/schedule";
 import { requireMe } from "@/lib/server/auth";
@@ -26,7 +27,23 @@ export default async function TaskTracking() {
     if (!groups.has(k)) groups.set(k, { template: s.shift_templates?.name ?? "Ca", templateId: s.shift_template_id, position: s.employees.positions?.name ?? "—", positionId: s.employees.position_id, start: s.starts_at, end: s.ends_at, people: [] });
     groups.get(k)!.people.push({ id: s.employee_id, name: s.employees.full_name });
   }
-  const rows = (await Promise.all([...groups.values()].map(async (g) => ({ g, items: await tasksFor({ branchId: me.branchId, date, templateId: g.templateId, positionId: g.positionId }) })))).filter((r) => r.items.length);
+  // Mỗi nhóm: việc chung theo ca/vị trí + việc giao riêng cho từng người trong nhóm
+  const rows = (await Promise.all([...groups.values()].map(async (g) => {
+    const lists = await Promise.all(g.people.map((pp) => tasksFor({ branchId: me.branchId, date, templateId: g.templateId, positionId: g.positionId, employeeId: pp.id })));
+    const seen = new Set<string>();
+    const items = lists.flat().filter((t) => !seen.has(t.id) && !!seen.add(t.id));
+    return { g, items };
+  }))).filter((r) => r.items.length);
+  // Toàn bộ việc đang giao (kể cả ca không có người làm hôm nay) — để thấy ngay việc vừa giao
+  const db = admin();
+  const [{ data: allTasks }, { data: tpls }, { data: poss }] = await Promise.all([
+    db.from("tasks").select("id, title, phase, due_time, requires_photo, recurring_daily, work_date, shift_template_ids, position_id, employee_id, employees:employee_id(full_name)").eq("branch_id", me.branchId).eq("active", true).or(`recurring_daily.eq.true,work_date.gte.${date}`).order("created_at", { ascending: false }),
+    db.from("shift_templates").select("id, name").eq("branch_id", me.branchId),
+    db.from("positions").select("id, name"),
+  ]);
+  const tplName = new Map((tpls ?? []).map((t) => [t.id, t.name]));
+  const posName = new Map((poss ?? []).map((x) => [x.id, x.name]));
+  const shownToday = new Set(rows.flatMap((r) => r.items.map((i) => i.id)));
   const total = rows.reduce((t, r) => t + r.items.length, 0), done = rows.reduce((t, r) => t + r.items.filter((i) => i.done).length, 0);
   const overdue = rows.reduce((t, r) => t + r.items.filter((i) => i.overdue).length, 0);
   return (
@@ -60,6 +77,28 @@ export default async function TaskTracking() {
             </Card>
           );
         })}
+        {(allTasks ?? []).length > 0 && (
+          <section className="mt-2 flex flex-col gap-2">
+            <p className="t-title-sm text-ink-2">Tất cả việc đã giao · {(allTasks ?? []).length}</p>
+            {((allTasks ?? []) as any[]).map((t) => {
+              const who = t.employee_id ? `Riêng: ${t.employees?.full_name ?? "—"}` : t.position_id ? `Vị trí: ${posName.get(t.position_id) ?? "—"}` : "Mọi người trong ca";
+              const cas = (t.shift_template_ids ?? []).map((id: string) => tplName.get(id) ?? "Ca đã xoá").join(", ") || "Mọi ca";
+              return (
+                <Card key={t.id} className="!px-4 !py-3">
+                  <div className="flex items-start gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="t-title-sm">{t.title}</p>
+                      <p className="t-caption text-ink-2">{cas} · {who}</p>
+                      <p className="t-caption text-ink-2">{t.recurring_daily ? "Mỗi ngày" : `Ngày ${t.work_date.slice(8, 10)}/${t.work_date.slice(5, 7)}`}{t.due_time ? ` · hạn ${t.due_time.slice(0, 5)}` : ""}{t.requires_photo ? " · cần ảnh" : ""}</p>
+                      {!shownToday.has(t.id) && <p className="t-caption text-amber">Hôm nay không có ai làm ca/vị trí này nên chưa hiện ở trên</p>}
+                    </div>
+                    <ActionButton action={setTaskActive} args={[t.id, false]} variant="ghost" size="sm" confirm={`Tắt việc “${t.title}”? Nhân viên sẽ không thấy việc này nữa.`}>Tắt</ActionButton>
+                  </div>
+                </Card>
+              );
+            })}
+          </section>
+        )}
       </div>
     </Page>
   );

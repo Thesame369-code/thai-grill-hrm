@@ -156,3 +156,11 @@ export function copyWeek(
   }
   return { toAdd, skipped };
 }
+
+/**
+ * Hạn chót chấm ra / vào làm lại một ca: 6 giờ sau giờ kết thúc ca, hoặc 14 giờ sau giờ vào —
+ * lấy mốc muộn hơn (ca bị xếp ngắn hơn giờ làm thật, vd ca vệ sinh 14:00–14:55 nhưng làm tới 22:00).
+ */
+export function punchDeadline(endsAt: string, checkIn?: string | null): number {
+  return Math.max(Date.parse(endsAt) + 6 * 3600_000, checkIn ? Date.parse(checkIn) + 14 * 3600_000 : 0);
+}

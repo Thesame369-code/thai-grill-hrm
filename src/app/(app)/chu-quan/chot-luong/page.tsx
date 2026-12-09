@@ -5,7 +5,7 @@ import { Icon } from "@/components/icons";
 import { BrandBand, Page, StickyFooter, TopBar } from "@/components/shell";
 import { ButtonLink, Card, cx, KV, Note, Pill, ProgressBar } from "@/components/ui";
 import { lockPeriod, markPaid } from "@/lib/actions/payroll";
-import { ddmm, stamp, vnd } from "@/lib/format";
+import { ddmm, minutesLabel, stamp, vnd } from "@/lib/format";
 import { addDays, todayVN } from "@/lib/schedule";
 import { requireMe } from "@/lib/server/auth";
 import { blockers, periods, periodToClose, previewPayroll } from "@/lib/server/payroll-data";
@@ -102,7 +102,25 @@ export default async function ClosePayroll({ searchParams }: { searchParams: Pro
           <KV label="Phạt & khấu trừ" tone={sum("penalties") + sum("deductions") ? "red" : undefined}>{sum("penalties") + sum("deductions") ? "−" : ""}{vnd(sum("penalties") + sum("deductions"))}</KV>
           <KV label="Trừ đi muộn" tone={sum("lateDeduction") ? "red" : undefined} last>{sum("lateDeduction") ? "−" : ""}{vnd(sum("lateDeduction"))}</KV>
         </Card>
-        <ButtonLink href={`/chu-quan/bang-luong?ky=${p.id}`} variant="outline" full><Icon name="list" size={18} />Xem bảng lương từng người</ButtonLink>
+        <Card className="!pb-1">
+          <p className="t-title-sm mb-1">Lương từng người</p>
+          <p className="t-caption mb-1 text-ink-2">Bấm vào tên để xem chi tiết: từng ca, giờ vào/ra, tiền mỗi ngày.</p>
+          {[...preview.rows].sort((a, b) => a.emp.full_name.localeCompare(b.emp.full_name)).map(({ emp, built }, i, arr) => {
+            const x = built.payslip;
+            const noOut = built.shifts.filter((sh) => sh.result.status === "missing_checkout").length;
+            return (
+              <Link key={emp.id} href={`/phieu-luong/tam-tinh?nv=${emp.id}&m=${p.period_start.slice(0, 7)}`} className={cx("flex items-center gap-3 py-3", i < arr.length - 1 && "border-b border-line-soft")}>
+                <span className="min-w-0 flex-1">
+                  <span className="t-title-sm block truncate">{emp.full_name}</span>
+                  <span className="t-caption tabular text-ink-2">{x.workedShifts} ca · {minutesLabel(x.totalRegularMinutes + x.totalOvertimeMinutes)}{noOut ? <span className="text-red"> · {noOut} ca thiếu giờ ra</span> : null}</span>
+                </span>
+                <span className="t-title-sm tabular">{vnd(x.net)}</span>
+                <Icon name="chevronRight" size={16} className="text-ink-3" />
+              </Link>
+            );
+          })}
+        </Card>
+        <ButtonLink href={`/chu-quan/bang-luong?ky=${p.id}`} variant="outline" full><Icon name="list" size={18} />Bảng lương · thêm phụ cấp, thưởng, phạt</ButtonLink>
       </div>
       <StickyFooter>
         {ready ? (

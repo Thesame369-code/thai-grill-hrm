@@ -20,7 +20,7 @@ export const monthLabel = (start: string) => `${Number(start.slice(5, 7))}/${sta
 export function PayHero({ v, compact }: { v: PayslipView; compact?: boolean }) {
   const st = PAYSLIP_STATUS[v.status];
   const parts = [
-    { k: "Lương ca", v: v.basePay, c: "bg-inverted" },
+    { k: v.payType === "hourly" ? "Lương giờ" : "Lương ca", v: v.basePay, c: "bg-inverted" },
     { k: "Tăng ca", v: v.overtimePay, c: "bg-red" },
     { k: "Làm đêm", v: v.nightPay, c: "bg-[#2563eb]" },
     { k: "Phụ cấp & thưởng", v: v.allowances + v.bonuses, c: "bg-white" },
@@ -45,7 +45,7 @@ export function PayHero({ v, compact }: { v: PayslipView; compact?: boolean }) {
             ))}
           </div>
           <div className="mt-3 grid grid-cols-4 gap-2">
-            {[[String(v.workedShifts), "ca"], [minutesLabel(v.totalRegularMinutes), "giờ ca"], [minutesLabel(v.totalOvertimeMinutes), "tăng ca"], [String(v.lateCount), "lần trễ"]].map(([a, b]) => (
+            {(v.payType === "hourly" ? [[String(v.workedShifts), "ca"], [minutesLabel(v.totalRegularMinutes + v.totalOvertimeMinutes), "giờ làm"], [minutesLabel(v.totalNightMinutes), "giờ đêm"], [String(v.lateCount), "lần trễ"]] : [[String(v.workedShifts), "ca"], [minutesLabel(v.totalRegularMinutes), "giờ ca"], [minutesLabel(v.totalOvertimeMinutes), "tăng ca"], [String(v.lateCount), "lần trễ"]]).map(([a, b]) => (
               <div key={b} className="rounded-[16px] bg-surface py-2.5 text-center">
                 <p className="t-title tabular">{a}</p>
                 <p className="t-caption text-ink-2">{b}</p>

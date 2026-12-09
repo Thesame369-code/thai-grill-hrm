@@ -9,18 +9,19 @@ import { Avatar, buttonClass, ButtonLink, Note, Pill, ProgressBar, SectionTitle,
 import { cancelDispute, confirmPayslip } from "@/lib/actions/payslip";
 import { ddmm, ddmmyyyy, stamp, vnd } from "@/lib/format";
 import { requireMe } from "@/lib/server/auth";
-import { estimateFor, payslipById } from "@/lib/server/payslip-data";
+import { estimateView, payslipById } from "@/lib/server/payslip-data";
 import { admin } from "@/lib/supabase/admin";
 
 export const metadata: Metadata = { title: "Phiếu lương" };
 
-export default async function PayslipDetail({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = await params;
+export default async function PayslipDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ nv?: string; m?: string }> }) {
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
   const me = await requireMe();
-  const v = id === "tam-tinh" ? await estimateFor(me.id, me.branchId, undefined, me) : await payslipById(id, me);
+  const v = id === "tam-tinh" ? await estimateView(me, sp.nv, sp.m) : await payslipById(id, me);
   if (!v) notFound();
   const mine = v.employeeId === me.id;
   const back = mine ? "/phieu-luong" : "/chu-quan/bang-luong";
+  const q = id === "tam-tinh" && !mine ? `?nv=${v.employeeId}&m=${v.periodStart.slice(0, 7)}` : "";
   const title = `Phiếu lương T${monthLabel(v.periodStart)}`;
 
   // ─── Đã xác nhận / đã trả (06.4) ───
@@ -108,9 +109,10 @@ export default async function PayslipDetail({ params }: { params: Promise<{ id: 
         <PayHero v={v} />
       </BrandBand>
       <div className="mt-4 flex flex-col gap-4 px-4">
-        {v.status === "estimate" && <Note>Số liệu tạm tính từ chấm công đến hôm nay. Tăng ca chỉ được cộng khi đã duyệt. Phiếu chính thức sẽ gửi sau khi chủ quán chốt kỳ.</Note>}
-        <ShiftsLink href={`/phieu-luong/${id}/cong`} count={v.workedShifts} />
+        {v.status === "estimate" && <Note>Số liệu tạm tính từ chấm công đến hôm nay. {v.payType === "hourly" ? "Lương giờ tính theo giờ chấm thực tế, kể cả ở lại sau ca." : "Tăng ca chỉ được cộng khi đã duyệt."} Phiếu chính thức sẽ gửi sau khi chủ quán chốt kỳ.</Note>}
+        <ShiftsLink href={`/phieu-luong/${id}/cong${q}`} count={v.workedShifts} />
         <PayBreakdown v={v} />
+        {!mine && id === "tam-tinh" && <ButtonLink href={`/quan-ly/bang-cong?m=${v.periodStart.slice(0, 7)}&nv=${v.employeeId}`} variant="outline" full>Xem / sửa giờ từng ngày</ButtonLink>}
         {!mine && <ButtonLink href={back} variant="outline" full>Quay lại bảng lương</ButtonLink>}
       </div>
     </Page>

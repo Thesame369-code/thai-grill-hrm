@@ -51,11 +51,10 @@ export async function tasksFor(opts: { branchId: string; date: string; templateI
 export async function todayTaskSummary(branchId: string, date: string) {
   const { data } = await admin()
     .from("schedules")
-    .select("shift_template_id, employees!schedules_employee_id_fkey!inner(position_id)")
+    .select("employee_id, shift_template_id, employees!schedules_employee_id_fkey!inner(position_id)")
     .eq("branch_id", branchId).eq("work_date", date).eq("status", "approved");
-  const groups = new Map<string, { templateId: string; positionId: string | null }>();
-  for (const s of (data ?? []) as any[]) groups.set(`${s.shift_template_id}:${s.employees.position_id}`, { templateId: s.shift_template_id, positionId: s.employees.position_id });
-  const lists = await Promise.all([...groups.values()].map((g) => tasksFor({ branchId, date, templateId: g.templateId, positionId: g.positionId })));
-  const all = lists.flat();
+  const lists = await Promise.all(((data ?? []) as any[]).map((s) => tasksFor({ branchId, date, templateId: s.shift_template_id, positionId: s.employees.position_id, employeeId: s.employee_id })));
+  const seen = new Set<string>();
+  const all = lists.flat().filter((t) => !seen.has(t.id) && !!seen.add(t.id));
   return { total: all.length, done: all.filter((t) => t.done).length, overdue: all.filter((t) => t.overdue).length };
 }

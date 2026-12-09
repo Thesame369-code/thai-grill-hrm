@@ -58,9 +58,9 @@ export default async function Timesheet({ searchParams }: { searchParams: Promis
           {monthNav}
           <div className="mt-3 grid grid-cols-3 gap-2 rounded-[24px] bg-inverted p-4 text-white">
             <div><p className="t-caption text-white/60">{sel.emp.pay_type === "hourly" ? "Tổng giờ làm" : "Giờ làm"}</p><p className="t-title tabular text-yellow-bright">{minutesLabel(p.totalRegularMinutes + (sel.emp.pay_type === "hourly" ? p.totalOvertimeMinutes : 0))}</p></div>
-            <div><p className="t-caption text-white/60">{sel.emp.pay_type === "hourly" ? "Trong đó sau ca" : "Tăng ca"}</p><p className="t-title tabular">{minutesLabel(p.totalOvertimeMinutes)}</p></div>
+            {sel.emp.pay_type === "hourly" ? <div><p className="t-caption text-white/60">Đi trễ</p><p className="t-title tabular">{p.lateCount} lần</p></div> : <div><p className="t-caption text-white/60">Tăng ca</p><p className="t-title tabular">{minutesLabel(p.totalOvertimeMinutes)}</p></div>}
             <div><p className="t-caption text-white/60">Số ca</p><p className="t-title tabular">{p.workedShifts}</p></div>
-            {owner && <div className="col-span-3 border-t border-white/15 pt-2"><p className="t-caption text-white/60">Lương tạm tính</p><p className="t-display-xs tabular text-yellow-bright">{vnd(p.net)}</p></div>}
+            {owner && <Link href={`/phieu-luong/tam-tinh?nv=${sel.emp.id}&m=${m}`} className="col-span-3 flex items-end justify-between border-t border-white/15 pt-2"><span><span className="t-caption block text-white/60">Lương tạm tính</span><span className="t-display-xs tabular text-yellow-bright">{vnd(p.net)}</span></span><span className="t-title-xs mb-1 flex items-center gap-1 rounded-full bg-yellow px-3 py-1.5 text-ink">Chi tiết lương<Icon name="chevronRight" size={14} /></span></Link>}
           </div>
         </BrandBand>
         <div className="flex flex-col gap-2 px-4 pb-[calc(var(--nav-h,0px)+24px)] pt-2">

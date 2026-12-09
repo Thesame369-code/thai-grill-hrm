@@ -34,7 +34,7 @@ export async function blockers(branchId: string, start: string, end: string): Pr
   const [ot, mp, noOut, leave] = await Promise.all([
     db.from("attendance").select("id", head).eq("branch_id", branchId).eq("ot_status", "pending").gte("check_in", from).lt("check_in", to),
     db.from("missed_punches").select("id, attendance!inner(branch_id, check_in)", head).eq("status", "pending").eq("attendance.branch_id", branchId),
-    db.from("attendance").select("id, schedules!inner(ends_at)", head).eq("branch_id", branchId).not("check_in", "is", null).is("check_out", null).gte("check_in", from).lt("check_in", to).lt("schedules.ends_at", new Date(Date.now() - 6 * 3600e3).toISOString()),
+    db.from("attendance").select("id, schedules!inner(ends_at)", head).eq("branch_id", branchId).not("check_in", "is", null).is("check_out", null).gte("check_in", from).lt("check_in", new Date(Math.min(Date.parse(to), Date.now() - 14 * 3600e3)).toISOString()).lt("schedules.ends_at", new Date(Date.now() - 6 * 3600e3).toISOString()),
     db.from("leave_requests").select("id", head).eq("status", "pending").lte("from_date", end).gte("to_date", start),
   ]);
   return [

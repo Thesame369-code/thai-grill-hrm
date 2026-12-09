@@ -115,8 +115,13 @@ export function attendanceFor(s: ScheduleRow, a: AttendanceRow | undefined, rule
   };
   if (!a || a.status === "rejected") return computeAttendance({ ...base, checkIn: null, checkOut: null }, rules);
   const checkOut = a.check_out ? new Date(a.check_out) : reopened ? away[away.length - 1].from : null;
-  // Lương giờ = giờ chấm thực tế: ở lại sau ca tự được tính (không cần duyệt tăng ca)
-  const approved = opts.actualHours ? Number.MAX_SAFE_INTEGER : a.ot_status === "approved" && a.ot_approved_minutes ? a.ot_approved_minutes : undefined;
+  if (opts.actualHours) {
+    // Lương giờ = giờ chấm thực tế: ở lại sau ca là giờ làm bình thường (cùng đơn giá), không phải tăng ca,
+    // không cần duyệt. Kéo giờ kết thúc ca tới lúc chấm ra để mọi phút đã làm đều là giờ thường.
+    const shiftEnd = checkOut && checkOut > base.shiftEnd ? checkOut : base.shiftEnd;
+    return computeAttendance({ ...base, shiftEnd, checkIn: a.check_in ? new Date(a.check_in) : null, checkOut, approvedOvertimeMinutes: 0 }, rules);
+  }
+  const approved = a.ot_status === "approved" && a.ot_approved_minutes ? a.ot_approved_minutes : undefined;
   return computeAttendance(
     { ...base, checkIn: a.check_in ? new Date(a.check_in) : null, checkOut, approvedOvertimeMinutes: approved },
     rules,
