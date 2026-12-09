@@ -13,7 +13,8 @@ with ca as (
                    order by r.effective_from desc limit 1), e.hourly_rate) as gia_gio,
          case when a.check_in is null or a.check_out is null or a.status = 'rejected' then 0
               else greatest(0, extract(epoch from (
-                     a.check_out - case when a.check_in <= s.starts_at + interval '5 minutes' then s.starts_at else a.check_in end
+                     case when a.check_out between s.ends_at - interval '5 minutes' and s.ends_at then s.ends_at else a.check_out end
+                     - case when a.check_in <= s.starts_at + interval '5 minutes' then s.starts_at else a.check_in end
                    )) / 60 - coalesce(s.unpaid_break_minutes, 0)) end as phut
   from schedules s
   join employees e on e.id = s.employee_id
