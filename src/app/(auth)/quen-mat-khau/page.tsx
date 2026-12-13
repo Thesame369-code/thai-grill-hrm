@@ -60,7 +60,7 @@ export default async function ResetPage({ searchParams }: { searchParams: Promis
     return (
       <main className="min-h-dvh pb-10">
         <BrandBand variant="soft" height={170}>
-          <TopBar back={q.r ? "/dang-nhap" : "/toi"} title="" />
+          <TopBar back={q.r || !me || me.mustChangePassword ? (q.r ? "/dang-nhap" : "/dang-xuat") : "/toi"} title="" />
           <h1 className="t-heading">Tạo mật khẩu mới</h1>
           <p className="t-body text-ink-2">Dùng mật khẩu bạn chưa dùng trước đây.</p>
         </BrandBand>
@@ -70,6 +70,7 @@ export default async function ResetPage({ searchParams }: { searchParams: Promis
           {me?.mustChangePassword && <Note title="Đổi mật khẩu tạm">Quản lý đã cấp mật khẩu tạm cho bạn. Hãy đặt mật khẩu riêng để tiếp tục.</Note>}
           <NewPasswordFields phone={me?.phone} />
           <Submit>Lưu mật khẩu</Submit>
+          {!q.r && me?.mustChangePassword && <a href="/dang-xuat" className="t-title-sm py-2 text-center text-ink-2">Đăng xuất · đăng nhập tài khoản khác</a>}
         </ActionForm>
       </main>
     );
