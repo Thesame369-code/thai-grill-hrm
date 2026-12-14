@@ -25,7 +25,7 @@ export default async function EmployeeDetail({ params }: { params: Promise<{ id:
   if (!e) notFound();
   const canEdit = me.role === "owner" || e.role === "staff";
   const locked = !!e.locked_at;
-  const manageAccount = canEdit && e.id !== me.id && e.role !== "owner";
+  const manageAccount = canEdit && e.id !== me.id;
   const { data: locker } = locked && e.locked_by ? await db.from("employees").select("full_name").eq("id", e.locked_by).maybeSingle() : { data: null };
   const [{ count: future }, est, { data: rateRows }] = await Promise.all([
     db.from("schedules").select("id", { count: "exact", head: true }).eq("employee_id", id).eq("status", "approved").gt("work_date", today),
@@ -102,8 +102,8 @@ export default async function EmployeeDetail({ params }: { params: Promise<{ id:
           <div className="flex flex-col gap-2">
             <SectionTitle>Tài khoản</SectionTitle>
             {e.status === "active" && !locked && <ResetPasswordButton id={id} />}
-            {e.status === "active" && !locked && <LockSheet id={id} name={e.full_name} />}
-            <DeleteButton id={id} name={e.full_name} />
+            {e.role !== "owner" && e.status === "active" && !locked && <LockSheet id={id} name={e.full_name} />}
+            {e.role !== "owner" && <DeleteButton id={id} name={e.full_name} />}
           </div>
         )}
         {future ? <p className="t-caption text-center text-ink-2">{future} ca đã xếp sắp tới</p> : null}

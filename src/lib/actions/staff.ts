@@ -110,7 +110,10 @@ export async function updateEmployee(_: unknown, fd: FormData): Promise<ActionRe
     }
     const applyNow = !changed || eff <= todayVN();
     await db.from("employees").update({ full_name: name, phone, role, position_id: String(fd.get("position_id") || "") || null, hired_on: String(fd.get("hired_on") || "") || null, bank_name: String(fd.get("bank_name") || "") || null, bank_account: String(fd.get("bank_account") || "") || null, ...(applyNow ? pay : {}) }).eq("id", id);
-    if (t.user_id) await db.auth.admin.updateUserById(t.user_id, { email: phoneToEmail(phone) });
+    if (t.user_id) {
+      const { error: ue } = await db.auth.admin.updateUserById(t.user_id, { email: phoneToEmail(phone), email_confirm: true });
+      if (ue) throw new ActionError("Đã lưu hồ sơ nhưng chưa đổi được SĐT đăng nhập: " + ue.message);
+    }
     const payText = pay.hourly_rate ? `${vnd(pay.hourly_rate as number)}/giờ` : pay.shift_rate ? `${vnd(pay.shift_rate as number)}/ca` : pay.monthly_salary ? `${vnd(pay.monthly_salary as number)}/tháng` : "";
     await audit(me.id, "staff", `Sửa hồ sơ ${name}`, changed ? `Lương mới ${payText} từ ${ddmm(eff)}` : undefined);
     return { redirect: `/nhan-vien/${id}?toast=${encodeURIComponent("Đã lưu thay đổi" + payNote)}` };
@@ -153,10 +156,29 @@ export async function resetPassword(id: string): Promise<ActionResult<{ password
   return run(async () => {
     const me = await actor([...MANAGE]);
     const t = await target(id, me);
-    if (!t.user_id) throw new ActionError("Nhân viên chưa có tài khoản");
+    if (t.id === me.id) throw new ActionError("Tự đổi mật khẩu của bạn ở mục Tôi → Đổi mật khẩu");
+    const db = admin();
+    const { data: row } = await db.from("employees").select("phone").eq("id", id).single();
+    if (!row?.phone) throw new ActionError("Hồ sơ chưa có số điện thoại — sửa hồ sơ, nhập SĐT trước");
     const password = tempPassword();
-    await admin().auth.admin.updateUserById(t.user_id, { password });
-    await admin().from("employees").update({ must_change_password: true }).eq("id", id);
+    const email = phoneToEmail(row.phone);
+    let userId = t.user_id as string | null;
+    if (userId) {
+      // Đồng bộ luôn email đăng nhập theo SĐT hiện tại (phòng khi SĐT đã đổi mà tài khoản còn số cũ).
+      const { error } = await db.auth.admin.updateUserById(userId, { password, email, email_confirm: true });
+      if (error) {
+        const { data: u } = await db.auth.admin.getUserById(userId);
+        if (u?.user) throw new ActionError("Không đặt lại được mật khẩu: " + error.message);
+        userId = null; // tài khoản đăng nhập đã bị xoá → tạo lại bên dưới
+      }
+    }
+    if (!userId) {
+      // Chưa có (hoặc mất) tài khoản đăng nhập → tạo mới theo SĐT trong hồ sơ.
+      const u = await db.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { phone: row.phone } });
+      if (u.error) throw new ActionError(u.error.message.includes("already") ? "SĐT này đang gắn với một tài khoản khác — kiểm tra lại số điện thoại trong hồ sơ" : "Không tạo được tài khoản: " + u.error.message);
+      userId = u.data.user.id;
+    }
+    await db.from("employees").update({ user_id: userId, must_change_password: true }).eq("id", id);
     await audit(me.id, "staff", `Đặt lại mật khẩu cho ${t.full_name}`);
     return { password };
   });
