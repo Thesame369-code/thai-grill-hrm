@@ -8,6 +8,7 @@ import { buttonClass, Note } from "@/components/ui";
 import { logout, requestOtp, setNewPassword, verifyOtp } from "@/lib/actions/account";
 import { maskPhone } from "@/lib/phone";
 import { getMe } from "@/lib/server/auth";
+import { changeTicket } from "@/lib/server/change-token";
 
 export const metadata: Metadata = { title: "Quên mật khẩu" };
 
@@ -67,6 +68,7 @@ export default async function ResetPage({ searchParams }: { searchParams: Promis
         <ActionForm action={setNewPassword} className="mt-6 flex flex-col gap-4 px-4">
           <input type="hidden" name="r" value={q.r ?? ""} />
           <input type="hidden" name="t" value={q.t ?? ""} />
+          {me?.mustChangePassword && <input type="hidden" name="k" value={changeTicket(me.id)} />}
           {me?.mustChangePassword && <Note title="Đổi mật khẩu tạm">Quản lý đã cấp mật khẩu tạm cho bạn. Hãy đặt mật khẩu riêng để tiếp tục.</Note>}
           <NewPasswordFields phone={me?.phone} />
           <Submit>Lưu mật khẩu</Submit>
