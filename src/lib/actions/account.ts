@@ -5,8 +5,9 @@ import { redirect } from "next/navigation";
 import { authClient } from "@/lib/supabase/server";
 import { admin } from "@/lib/supabase/admin";
 import { normalizePhone, phoneToEmail } from "@/lib/phone";
-import { actor, ActionError, run, type ActionResult } from "@/lib/server/auth";
+import { ActionError, getMe, run, type ActionResult } from "@/lib/server/auth";
 import { managersOf, notify } from "@/lib/server/domain";
+import { readChangeTicket } from "@/lib/server/change-token";
 
 /** Có kênh gửi mã OTP không (SMS webhook, hoặc chế độ thử hiện mã trên màn hình). */
 const smsEnabled = () => !!process.env.SMS_WEBHOOK_URL || process.env.OTP_DEV_MODE === "1";
@@ -126,8 +127,16 @@ export async function setNewPassword(_: unknown, fd: FormData): Promise<ActionRe
       empRow = e;
       await db.from("password_resets").update({ used_at: new Date().toISOString() }).eq("id", r.id);
     } else {
-      const me = await actor();
-      empRow = { id: me.id, user_id: me.userId, phone: me.phone };
+      const me = await getMe();
+      if (me) empRow = { id: me.id, user_id: me.userId, phone: me.phone };
+      else {
+        // Mất phiên giữa chừng: dùng vé cấp lúc mở màn đổi mật khẩu tạm.
+        const empId = readChangeTicket(String(fd.get("k") ?? ""));
+        if (!empId) throw new ActionError("Phiên đăng nhập đã hết, vui lòng đăng nhập lại bằng mật khẩu tạm");
+        const { data: e } = await db.from("employees").select("id, user_id, phone, must_change_password, status, locked_at").eq("id", empId).single();
+        if (!e || !e.must_change_password || e.status !== "active" || e.locked_at) throw new ActionError("Phiên đăng nhập đã hết, vui lòng đăng nhập lại");
+        empRow = e;
+      }
     }
     checkStrength(pw, empRow!.phone);
     const { error } = await db.auth.admin.updateUserById(empRow!.user_id, { password: pw });
