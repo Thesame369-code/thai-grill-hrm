@@ -3,9 +3,11 @@ import Link from "next/link";
 import { Icon, type IconName } from "@/components/icons";
 import { BrandBand, Page, PageTitle, RoundIconLink } from "@/components/shell";
 import { Avatar, cx, EmptyState, Pill, SectionTitle, SeeAll, type Tone } from "@/components/ui";
-import { firstName, greeting, hhmm, minutesLabel, shortName } from "@/lib/format";
+import { firstName, greeting, hhmm, minutesLabel, shortName, vnd } from "@/lib/format";
 import { requireMe } from "@/lib/server/auth";
+import { reservationsOn } from "@/lib/server/booking-data";
 import { pendingCounts, todayBoard, type BoardRow } from "@/lib/server/manager-data";
+import { scrapBalance } from "@/lib/server/scrap-data";
 import { unreadCount } from "@/lib/server/queries";
 import { todayTaskSummary } from "@/lib/server/tasks-data";
 import { todayVN } from "@/lib/schedule";
@@ -31,7 +33,8 @@ function Tile({ href, icon, label, count, sub, idle }: { href: string; icon: Ico
 
 export default async function ManagerHome() {
   const me = await requireMe(["owner", "manager"]);
-  const [p, board, unread, tasks] = await Promise.all([pendingCounts(me.branchId), todayBoard(me.branchId), unreadCount(me.id), todayTaskSummary(me.branchId, todayVN())]);
+  const [p, board, unread, tasks, bookings, fund] = await Promise.all([pendingCounts(me.branchId), todayBoard(me.branchId), unreadCount(me.id), todayTaskSummary(me.branchId, todayVN()), reservationsOn(me.branchId, todayVN()), scrapBalance(me.branchId)]);
+  const tables = bookings.filter((b) => b.status === "confirmed");
   const on = board.filter((b) => b.state === "working" || b.state === "late").length;
   const problems = board.filter((b) => b.state === "not_in" || b.state === "absent" || b.state === "late");
   const owner = me.role === "owner";
@@ -39,7 +42,7 @@ export default async function ManagerHome() {
   return (
     <Page nav={{ role: me.role }}>
       <BrandBand height={290}>
-        <PageTitle caption={greeting()} title={firstName(me.fullName)} right={<RoundIconLink href="/thong-bao" icon="bell" label="Thông báo" dot={unread > 0} />} />
+        <PageTitle caption={greeting()} title={firstName(me.fullName)} right={<div className="flex items-center gap-2"><RoundIconLink href="/thong-bao" icon="bell" label="Thông báo" dot={unread > 0} /><Link href="/toi" aria-label="Tôi — trang cá nhân"><Avatar name={me.fullName} size={44} /></Link></div>} />
         <div className="mt-4 rounded-[28px] bg-inverted p-4 text-white">
           <p className="t-caption text-white/60">Hôm nay · {board.length} lượt ca</p>
           <div className="mt-2 grid grid-cols-3 gap-2 text-center">
@@ -57,6 +60,22 @@ export default async function ManagerHome() {
             <Tile href="/quan-ly/don-tu" icon="leave" label="Đơn từ" count={p.requests} sub={[p.leave && `${p.leave} nghỉ`, p.swap && `${p.swap} đổi ca`].filter(Boolean).join(" · ")} />
             <Tile href="/lich?v=duyet" icon="calendar" label="Ca trống" count={p.open} sub={`${p.open} ca chưa có người`} />
             {owner ? <Tile href="/chu-quan/khieu-nai" icon="money" label="Khiếu nại lương" count={p.disputes} sub={`${p.disputes} phiếu cần xem`} /> : <Tile href="/quan-ly/viec-ca" icon="task" label="Việc ca" count={tasks.overdue} sub={`${tasks.overdue} việc quá hạn · ${tasks.done}/${tasks.total} xong`} idle={tasks.total ? `${tasks.done}/${tasks.total} việc đã xong` : "Chưa giao việc hôm nay"} />}
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <Link href="/dat-ban" className="flex flex-col gap-2 rounded-[24px] bg-inverted p-4 text-white shadow-[var(--shadow-low)]">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex size-10 items-center justify-center rounded-full bg-yellow text-ink"><Icon name="utensils" size={19} /></span>
+                <span className="t-title-xs inline-flex items-center gap-1 text-yellow-bright">Xem <Icon name="arrowRight" size={12} /></span>
+              </div>
+              <div><p className="t-title-sm">Đặt bàn hôm nay</p><p className="t-caption tabular text-white/60">{tables.length ? `${tables.length} bàn · ${tables.reduce((t, b) => t + b.guests, 0)} khách` : "Chưa có bàn đặt"}</p></div>
+            </Link>
+            <Link href="/quan-ly/ve-chai" className="flex flex-col gap-2 rounded-[24px] bg-green p-4 text-white shadow-[var(--shadow-low)]">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex size-10 items-center justify-center rounded-full bg-white/20"><Icon name="bottle" size={19} /></span>
+                <span className="t-title-xs inline-flex items-center gap-1">Chia <Icon name="arrowRight" size={12} /></span>
+              </div>
+              <div><p className="t-title-sm">Quỹ ve chai</p><p className="t-caption tabular text-white/80">Còn {vnd(fund)}</p></div>
+            </Link>
           </div>
         </section>
 

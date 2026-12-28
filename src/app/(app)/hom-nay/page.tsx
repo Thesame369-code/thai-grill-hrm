@@ -5,6 +5,7 @@ import { BrandBand, Page, RoundIconLink } from "@/components/shell";
 import { Avatar, ButtonLink, cx, LogoBadge, Pill, Ring, SectionTitle, SeeAll } from "@/components/ui";
 import { greeting, hhmm, minutesLong, shortName, vnd } from "@/lib/format";
 import { requireMe } from "@/lib/server/auth";
+import { reservationsOn } from "@/lib/server/booking-data";
 import { currentShift, pickTeam, shiftName, teamDays, unreadCount } from "@/lib/server/queries";
 import { admin } from "@/lib/supabase/admin";
 import { addDays, todayVN } from "@/lib/schedule";
@@ -22,7 +23,7 @@ const TILES: { href: string; label: string; icon: IconName }[] = [
 export default async function TodayPage() {
   const me = await requireMe();
   const today = todayVN();
-  const [cur, unread, branch, payslip, days] = await Promise.all([
+  const [cur, unread, branch, payslip, days, bookings] = await Promise.all([
     currentShift(me),
     unreadCount(me.id),
     admin().from("branches").select("name, address").eq("id", me.branchId).single().then((r) => r.data),
@@ -36,7 +37,9 @@ export default async function TodayPage() {
       .maybeSingle()
       .then((r) => r.data as any),
     teamDays(me.branchId, addDays(today, -1), addDays(today, 2)),
+    reservationsOn(me.branchId, today),
   ]);
+  const tables = bookings.filter((b) => b.status === "confirmed");
   const team = pickTeam(days, cur?.shift.work_date ?? today, cur?.shift, me.id);
 
   return (
@@ -73,6 +76,25 @@ export default async function TodayPage() {
             </Link>
           ))}
         </div>
+
+        <SectionTitle right={<SeeAll href="/dat-ban">Sổ đặt bàn</SeeAll>}>Đặt bàn hôm nay{tables.length ? ` · ${tables.length}` : ""}</SectionTitle>
+        {tables.length === 0 ? (
+          <Link href="/dat-ban" className="t-body block rounded-[24px] bg-surface p-4 text-ink-2 shadow-[var(--shadow-low)]">Hôm nay chưa có bàn đặt trước. Bấm để xem các ngày tới.</Link>
+        ) : (
+          <Link href="/dat-ban" className="block overflow-hidden rounded-[24px] bg-surface shadow-[var(--shadow-low)]">
+            {tables.slice(0, 5).map((b, i) => (
+              <div key={b.id} className={cx("flex items-center gap-3 px-4 py-3", i < Math.min(tables.length, 5) - 1 && "border-b border-line-soft")}>
+                <span className="t-title inline-flex min-w-[58px] shrink-0 justify-center rounded-[14px] bg-yellow-soft px-2 py-1.5 tabular">{b.time}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="t-title-sm truncate">{b.name}</p>
+                  <p className="t-caption truncate text-ink-2">{b.guests} khách{b.table ? ` · ${b.table}` : ""}{b.note ? ` · ${b.note}` : ""}</p>
+                </div>
+                <Icon name="chevronRight" size={18} className="shrink-0 text-ink-2" />
+              </div>
+            ))}
+            {tables.length > 5 && <p className="t-caption border-t border-line-soft px-4 py-2 text-center text-ink-2">và {tables.length - 5} bàn nữa</p>}
+          </Link>
+        )}
 
         <SectionTitle right={<SeeAll href="/lich" />}>{cur ? `Đội hình ${cur.shift.work_date === today ? "hôm nay" : "ca tới"}` : "Đội hình hôm nay"}</SectionTitle>
         {team.length === 0 ? (

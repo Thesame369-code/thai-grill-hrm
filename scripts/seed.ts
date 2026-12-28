@@ -278,6 +278,25 @@ async function main() {
     { task_id: tk("Kiểm tra nhiệt độ"), employee_id: emp.NV006.id, work_date: today, done_at: at(today, "17:26") },
   ]);
 
+  // ── Đặt bàn & quỹ ve chai ──
+  const tomorrow = addDays(today, 1);
+  await db.from("reservations").insert([
+    { branch_id: branch.id, reserve_date: today, reserve_time: "18:30", customer_name: "Anh Tuấn", phone: "0903111222", guests: 6, table_label: "Bàn 12", note: "Sinh nhật, chuẩn bị nến", created_by: emp.QL001.id },
+    { branch_id: branch.id, reserve_date: today, reserve_time: "19:00", customer_name: "Chị Mai", phone: "0912333444", guests: 4, table_label: "Sân ngoài", created_by: emp.QL001.id },
+    { branch_id: branch.id, reserve_date: today, reserve_time: "20:15", customer_name: "Công ty Hoàng Long", guests: 12, table_label: "Bàn 5 + 6", status: "cancelled", note: "Khách báo dời lịch", created_by: emp.CQ001.id },
+    { branch_id: branch.id, reserve_date: tomorrow, reserve_time: "18:00", customer_name: "Anh Khoa", phone: "0987555666", guests: 8, table_label: "Phòng lạnh", created_by: emp.QL001.id },
+    { branch_id: branch.id, reserve_date: addDays(today, 3), reserve_time: "19:30", customer_name: "Chị Hằng", guests: 2, created_by: emp.CQ001.id },
+  ]);
+  const monthsAgo = (n: number, day: string) => { const d = new Date(Date.parse(today.slice(0, 8) + "01T00:00:00Z")); d.setUTCMonth(d.getUTCMonth() - n); return d.toISOString().slice(0, 8) + day; };
+  await db.from("scrap_incomes").insert([
+    { branch_id: branch.id, income_date: monthsAgo(3, "12"), amount: 1_450_000, note: "Lon bia + thùng giấy", created_by: emp.CQ001.id },
+    { branch_id: branch.id, income_date: monthsAgo(2, "09"), amount: 1_280_000, note: "Lon bia", created_by: emp.QL001.id },
+    { branch_id: branch.id, income_date: monthsAgo(1, "15"), amount: 1_120_000, note: "Chai nhựa, lon", created_by: emp.QL001.id },
+    { branch_id: branch.id, income_date: today.slice(0, 8) + "01", amount: 650_000, note: "Thùng giấy", created_by: emp.QL001.id },
+  ]);
+  const scrapPayout = must(await db.from("scrap_payouts").insert({ branch_id: branch.id, payout_date: monthsAgo(1, "28"), amount: 3_000_000, per_person: 500_000, note: "Chia cuối tháng", created_by: emp.CQ001.id }).select().single(), "scrap payout") as any;
+  await db.from("scrap_payout_recipients").insert(["NV003", "NV004", "NV006", "NV007", "NV008", "NV009"].map((c) => ({ payout_id: scrapPayout.id, employee_id: emp[c].id, amount: 500_000 })));
+
   // ── Thông báo ──
   await db.from("notifications").insert([
     { employee_id: emp.NV003.id, kind: "payslip", title: `Phiếu lương ${prevMonth.label} đã sẵn sàng`, body: `Xác nhận trước ngày ${payout.slice(8, 10)}/${payout.slice(5, 7)}`, link: "/phieu-luong", created_at: at(today, "08:00") },

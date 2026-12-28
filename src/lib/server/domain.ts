@@ -30,7 +30,7 @@ export async function managersOf(branchId: string, opts: { ownersOnly?: boolean 
 
 export async function audit(
   actorId: string,
-  category: "payroll" | "attendance" | "staff" | "schedule" | "settings" | "request",
+  category: "payroll" | "attendance" | "staff" | "schedule" | "settings" | "request" | "booking" | "fund",
   summary: string,
   detail?: string,
 ): Promise<void> {
