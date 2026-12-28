@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Nhật ký thay đổi" };
 
 const CATS: { key: string; label: string; icon: IconName }[] = [
   { key: "payroll", label: "Lương", icon: "wallet" }, { key: "attendance", label: "Chấm công", icon: "clock" }, { key: "schedule", label: "Lịch ca", icon: "calendar" },
-  { key: "staff", label: "Nhân viên", icon: "users" }, { key: "request", label: "Đơn từ", icon: "leave" }, { key: "settings", label: "Cài đặt", icon: "settings" },
+  { key: "staff", label: "Nhân viên", icon: "users" }, { key: "request", label: "Đơn từ", icon: "leave" }, { key: "booking", label: "Đặt bàn", icon: "utensils" }, { key: "fund", label: "Ve chai", icon: "bottle" }, { key: "settings", label: "Cài đặt", icon: "settings" },
 ];
 const PAGE = 50;
 

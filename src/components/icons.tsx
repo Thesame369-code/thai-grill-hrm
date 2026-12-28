@@ -57,6 +57,8 @@ const P: Record<string, string> = {
   userX: '<circle cx="9" cy="8" r="4"/><path d="M2 21c.8-4 3.5-6.5 7-6.5s6.2 2.5 7 6.5M17 9l4 4M21 9l-4 4"/>',
   checkCircle: '<circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5-6"/>',
   xCircle: '<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>',
+  utensils: '<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-8M17 13c-2 0-3-1.5-3-4.5S15.5 3 17 3z"/>',
+  bottle: '<path d="M10 2.5h4V6l2 3v10.5a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V9l2-3z"/><path d="M8 12.5h8M8 16.5h8"/>',
 };
 
 export type IconName = keyof typeof P;

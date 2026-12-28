@@ -5,25 +5,26 @@ import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "./icons";
 import { cx } from "./ui";
 
+// Trang cá nhân ("Tôi") mở bằng avatar ở góc trên trang chủ; chỗ của nó trên thanh menu dành cho Sổ đặt bàn.
 type Role = "owner" | "manager" | "staff";
 const ITEMS: Record<Role, { href: string; label: string; icon: IconName; match: string[] }[]> = {
   staff: [
-    { href: "/hom-nay", label: "Trang chủ", icon: "home", match: ["/hom-nay", "/viec-ca", "/thong-bao"] },
+    { href: "/hom-nay", label: "Trang chủ", icon: "home", match: ["/hom-nay", "/viec-ca", "/thong-bao", "/toi", "/phieu-luong", "/cham-cong/lich-su"] },
     { href: "/lich", label: "Lịch ca", icon: "calendar", match: ["/lich", "/ca-trong", "/doi-ca"] },
     { href: "/don-tu", label: "Đơn từ", icon: "leave", match: ["/don-tu"] },
-    { href: "/toi", label: "Tôi", icon: "user", match: ["/toi", "/phieu-luong", "/cham-cong/lich-su"] },
+    { href: "/dat-ban", label: "Đặt bàn", icon: "utensils", match: ["/dat-ban"] },
   ],
   manager: [
-    { href: "/quan-ly", label: "Trang chủ", icon: "home", match: ["/quan-ly", "/hom-nay"] },
+    { href: "/quan-ly", label: "Trang chủ", icon: "home", match: ["/quan-ly", "/hom-nay", "/toi", "/phieu-luong"] },
     { href: "/lich", label: "Lịch ca", icon: "calendar", match: ["/lich", "/ca-mau"] },
     { href: "/nhan-vien", label: "Nhân viên", icon: "users", match: ["/nhan-vien"] },
-    { href: "/toi", label: "Tôi", icon: "user", match: ["/toi", "/phieu-luong"] },
+    { href: "/dat-ban", label: "Đặt bàn", icon: "utensils", match: ["/dat-ban"] },
   ],
   owner: [
-    { href: "/quan-ly", label: "Trang chủ", icon: "home", match: ["/quan-ly", "/chu-quan/bao-cao", "/chu-quan/cai-dat", "/chu-quan/nhat-ky", "/chu-quan/khieu-nai"] },
+    { href: "/quan-ly", label: "Trang chủ", icon: "home", match: ["/quan-ly", "/chu-quan/bao-cao", "/chu-quan/cai-dat", "/chu-quan/nhat-ky", "/chu-quan/khieu-nai", "/toi"] },
     { href: "/lich", label: "Lịch ca", icon: "calendar", match: ["/lich", "/ca-mau"] },
     { href: "/nhan-vien", label: "Nhân viên", icon: "users", match: ["/nhan-vien"] },
-    { href: "/toi", label: "Tôi", icon: "user", match: ["/toi"] },
+    { href: "/dat-ban", label: "Đặt bàn", icon: "utensils", match: ["/dat-ban"] },
   ],
 };
 
